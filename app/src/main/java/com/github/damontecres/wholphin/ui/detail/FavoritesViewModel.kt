@@ -442,6 +442,39 @@ class FavoritesViewModel
             _state.update { it.copy(tabKey = newKey) }
         }
 
+        /**
+         * Items can be removed from the watchlist elsewhere (eg watched on a details page or played), so
+         * reload any type whose count no longer matches when returning to this page
+         */
+        fun onResumePage() {
+            viewModelScope.launchIO {
+                state.value.favorites.toList().forEach { (type, collectionState) ->
+                    val pager =
+                        (collectionState.items as? DataLoadingState.Success)?.data as? ApiRequestPager<*>
+                    // People & artists aren't removed when watched, and their APIs don't support counting
+                    if (pager != null &&
+                        pager.requestHandler is GetItemsRequestHandler &&
+                        pager.countMatching() != pager.size
+                    ) {
+                        Timber.v("Watchlist changed for %s, reloading", type)
+                        refetchType(type)
+                    }
+                }
+            }
+        }
+
+        private suspend fun refetchType(type: BaseItemKind) {
+            collectionStateFor(type)?.let { collectionState ->
+                // TODO use pager.refreshPagesAfter ??
+                fetchType(
+                    type,
+                    collectionState.sortAndDirection,
+                    collectionState.filter,
+                    collectionState.viewOptions,
+                )
+            }
+        }
+
         private suspend fun refreshAfterMutate(
             type: BaseItemKind,
             position: Int,
@@ -567,8 +600,13 @@ class FavoritesViewModel
                 played: Boolean,
             ) {
                 viewModelScope.launch(ExceptionHandler() + WholphinDispatchers.IO) {
-                    favoriteWatchManager.setWatched(itemId, played)
-                    refreshAfterMutate(type, position, itemId)
+                    val userData = favoriteWatchManager.setWatched(itemId, played)
+                    if (userData.isFavorite) {
+                        refreshAfterMutate(type, position, itemId)
+                    } else {
+                        // Watched items are removed from the watchlist
+                        refetchType(type)
+                    }
                 }
             }
 
@@ -579,15 +617,7 @@ class FavoritesViewModel
             ) {
                 viewModelScope.launch(ExceptionHandler() + WholphinDispatchers.IO) {
                     favoriteWatchManager.setFavorite(itemId, favorite)
-                    collectionStateFor(type)?.let { collectionState ->
-                        // TODO use pager.refreshPagesAfter ??
-                        fetchType(
-                            type,
-                            collectionState.sortAndDirection,
-                            collectionState.filter,
-                            collectionState.viewOptions,
-                        )
-                    }
+                    refetchType(type)
                 }
             }
 

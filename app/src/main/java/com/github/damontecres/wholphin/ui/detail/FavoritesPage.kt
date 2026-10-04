@@ -16,6 +16,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import com.github.damontecres.wholphin.R
@@ -40,6 +41,10 @@ fun FavoritesPage(
     viewModel: FavoritesViewModel = hiltViewModel(),
 ) {
     OneTimeLaunchedEffect { viewModel.init() }
+    LifecycleResumeEffect(Unit) {
+        viewModel.onResumePage()
+        onPauseOrDispose { }
+    }
     val state by viewModel.state.collectAsState()
 
     var showTabs by rememberSaveable { mutableStateOf(true) }

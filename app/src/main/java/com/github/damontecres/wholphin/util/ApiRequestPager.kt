@@ -94,6 +94,11 @@ class ApiRequestPager<T>(
     }
 
     /**
+     * Queries the server for the current number of matching items, which may differ from [size] if items changed
+     */
+    suspend fun countMatching(): Int = requestHandler.countMatching(api, requestHandler.prepare(request, 0, 0, true))
+
+    /**
      * Dumps the cache for all the pages at or after the given position and fetches a new page
      */
     suspend fun refreshPagesAfter(position: Int) {
