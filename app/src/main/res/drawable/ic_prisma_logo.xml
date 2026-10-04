@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Prisma logo, converted from branding/prisma.svg. The SVG's blur glow is approximated with a translucent halo. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="64dp"
+    android:height="64dp"
+    android:viewportWidth="64"
+    android:viewportHeight="64">
+    <group
+        android:translateX="15.308"
+        android:translateY="49"
+        android:scaleX="0.06395"
+        android:scaleY="-0.06395">
+        <path
+            android:fillColor="#F4F4F6"
+            android:pathData="M47,0V688H292Q359,688 399,660Q439,632 457,581.5Q475,531 475,465Q475,395 455,342.5Q435,290 395,260Q355,230 292,230H201V0ZM201,357H260Q293,357 306,385.5Q319,414 319,459Q319,493 313.5,515Q308,537 294,548Q280,559 256,559H201Z" />
+    </group>
+    <path
+        android:fillAlpha="0.3"
+        android:fillColor="#7C7FF7"
+        android:pathData="M19.7,53.4H44.3A4.1,4.1 0,0 1,44.3 61.6H19.7A4.1,4.1 0,0 1,19.7 53.4Z" />
+    <path
+        android:fillColor="#7C7FF7"
+        android:pathData="M20.5,55H43.5A2.5,2.5 0,0 1,43.5 60H20.5A2.5,2.5 0,0 1,20.5 55Z" />
+</vector>
