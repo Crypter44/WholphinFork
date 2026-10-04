@@ -274,7 +274,7 @@ fun TvGuideGrid(
                         )
                     },
                     DialogItem(
-                        text = if (channel.favorite) R.string.remove_favorite else R.string.add_favorite,
+                        text = if (channel.favorite) R.string.remove_favorite_channel else R.string.add_favorite_channel,
                         iconStringRes = R.string.fa_heart,
                         iconColor = if (channel.favorite) Color.Red else Color.Unspecified,
                         dismissOnClick = true,

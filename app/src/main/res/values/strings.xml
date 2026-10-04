@@ -476,6 +476,8 @@
     <string name="show_titles">Show titles</string>
     <string name="live_tv_repeat">Repeat</string>
     <string name="favorite_channels_at_beginning">Show favorite channels first</string>
+    <string name="add_favorite_channel">Favorite</string>
+    <string name="remove_favorite_channel">Unfavorite</string>
     <string name="sort_channels_recently_watched">Sort channels by recently watched</string>
     <string name="color_code_programs">Color-code programs</string>
     <string name="subtitle_delay">Subtitle delay</string>
