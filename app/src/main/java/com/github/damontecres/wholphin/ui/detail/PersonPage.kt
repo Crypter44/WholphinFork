@@ -46,6 +46,7 @@ import com.github.damontecres.wholphin.preferences.UserPreferences
 import com.github.damontecres.wholphin.services.FavoriteWatchManager
 import com.github.damontecres.wholphin.services.NavigationManager
 import com.github.damontecres.wholphin.services.SeerrService
+import com.github.damontecres.wholphin.ui.AppColors
 import com.github.damontecres.wholphin.ui.AspectRatios
 import com.github.damontecres.wholphin.ui.Cards
 import com.github.damontecres.wholphin.ui.ItemRowFields
@@ -597,9 +598,9 @@ fun PersonHeader(
             )
             ExpandableFaButton(
                 title = if (favorite) R.string.remove_favorite else R.string.add_favorite,
-                iconStringRes = R.string.fa_heart,
+                iconStringRes = R.string.fa_bookmark,
                 onClick = favoriteOnClick,
-                iconColor = if (favorite) Color.Red else Color.Unspecified,
+                iconColor = if (favorite) AppColors.Watchlist else Color.Unspecified,
                 interactionSource = buttonInteractionSource,
                 modifier = Modifier,
             )

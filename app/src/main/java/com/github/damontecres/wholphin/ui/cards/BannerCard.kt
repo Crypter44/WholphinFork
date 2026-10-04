@@ -26,7 +26,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -176,8 +175,8 @@ fun BannerCard(
                         Modifier
                             .align(Alignment.TopStart)
                             .padding(8.dp),
-                    color = colorResource(android.R.color.holo_red_light),
-                    text = stringResource(R.string.fa_heart),
+                    color = AppColors.Watchlist,
+                    text = stringResource(R.string.fa_bookmark),
                     fontSize = 16.sp,
                     fontFamily = FontAwesome,
                 )

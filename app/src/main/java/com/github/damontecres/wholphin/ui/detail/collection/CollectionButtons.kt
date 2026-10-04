@@ -22,6 +22,7 @@ import com.github.damontecres.wholphin.data.filter.DefaultFilterOptions
 import com.github.damontecres.wholphin.data.filter.FilterValueOption
 import com.github.damontecres.wholphin.data.filter.ItemFilterBy
 import com.github.damontecres.wholphin.data.model.GetItemsFilter
+import com.github.damontecres.wholphin.ui.AppColors
 import com.github.damontecres.wholphin.ui.components.DeleteButton
 import com.github.damontecres.wholphin.ui.components.ExpandableFaButton
 import com.github.damontecres.wholphin.ui.components.ExpandablePlayButton
@@ -82,9 +83,9 @@ fun CollectionButtons(
                 val favorite = remember(state.collection) { state.collection?.favorite == true }
                 ExpandableFaButton(
                     title = if (favorite) R.string.remove_favorite else R.string.add_favorite,
-                    iconStringRes = R.string.fa_heart,
+                    iconStringRes = R.string.fa_bookmark,
                     onClick = favoriteOnClick,
-                    iconColor = if (favorite) Color.Red else Color.Unspecified,
+                    iconColor = if (favorite) AppColors.Watchlist else Color.Unspecified,
                     modifier = Modifier,
                 )
             }

@@ -665,7 +665,7 @@ fun NavigationDrawerScope.NavItem(
         remember(library) {
             when (library) {
                 NavDrawerItem.Favorites -> {
-                    R.string.fa_heart
+                    R.string.fa_bookmark
                 }
 
                 NavDrawerItem.More -> {

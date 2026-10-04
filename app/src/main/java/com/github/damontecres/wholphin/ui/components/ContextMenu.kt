@@ -25,6 +25,7 @@ import com.github.damontecres.wholphin.data.model.BaseItem
 import com.github.damontecres.wholphin.data.model.ItemPlayback
 import com.github.damontecres.wholphin.data.model.Person
 import com.github.damontecres.wholphin.preferences.PlayerBackend
+import com.github.damontecres.wholphin.ui.AppColors
 import com.github.damontecres.wholphin.ui.letNotEmpty
 import com.github.damontecres.wholphin.ui.nav.Destination
 import com.github.damontecres.wholphin.util.supportedPlayableTypes
@@ -551,8 +552,8 @@ private fun buildContextMenuItems(
         add(
             DialogItem(
                 text = if (favorite) R.string.remove_favorite else R.string.add_favorite,
-                iconStringRes = R.string.fa_heart,
-                iconColor = if (favorite) Color.Red else Color.Unspecified,
+                iconStringRes = R.string.fa_bookmark,
+                iconColor = if (favorite) AppColors.Watchlist else Color.Unspecified,
                 dismissOnClick = true,
             ) {
                 actions.onClickFavorite.invoke(item.id, !favorite)
@@ -704,8 +705,8 @@ fun ContextMenu(
             add(
                 DialogItem(
                     text = if (person.favorite) R.string.remove_favorite else R.string.add_favorite,
-                    iconStringRes = R.string.fa_heart,
-                    iconColor = if (person.favorite) Color.Red else Color.Unspecified,
+                    iconStringRes = R.string.fa_bookmark,
+                    iconColor = if (person.favorite) AppColors.Watchlist else Color.Unspecified,
                 ) {
                     actions.onClickFavorite.invoke(itemId, !person.favorite)
                 },
@@ -850,8 +851,8 @@ fun buildContextForMusic(
         add(
             DialogItem(
                 text = if (item.favorite) R.string.remove_favorite else R.string.add_favorite,
-                iconStringRes = R.string.fa_heart,
-                iconColor = if (item.favorite) Color.Red else Color.Unspecified,
+                iconStringRes = R.string.fa_bookmark,
+                iconColor = if (item.favorite) AppColors.Watchlist else Color.Unspecified,
                 dismissOnClick = true,
             ) {
                 actions.onClickFavorite.invoke(item.id, !item.favorite)

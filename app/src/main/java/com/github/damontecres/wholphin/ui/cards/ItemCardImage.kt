@@ -24,7 +24,6 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.TextUnit
@@ -285,8 +284,8 @@ fun FavoriteIndicator(
     modifier: Modifier = Modifier,
     fontSize: TextUnit = 20.sp,
 ) = Text(
-    color = colorResource(android.R.color.holo_red_light),
-    text = stringResource(R.string.fa_heart),
+    color = AppColors.Watchlist,
+    text = stringResource(R.string.fa_bookmark),
     fontSize = fontSize,
     fontFamily = FontAwesome,
     modifier = modifier,

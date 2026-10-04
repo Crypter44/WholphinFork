@@ -33,6 +33,11 @@ object AppColors {
 
     val GoldenYellow = Color(0xFFDAB440)
 
+    /**
+     * Active colour for the watchlist (favorite) bookmark icon
+     */
+    val Watchlist = Color(0xFF1E88E5)
+
     object Discover {
         val Blue = Color(37, 99, 235)
         val Purple = Color(147, 51, 234)
