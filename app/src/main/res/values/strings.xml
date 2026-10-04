@@ -4,7 +4,7 @@
 
     <string name="about">About</string>
     <string name="active_recordings">Active Recordings</string>
-    <string name="add_favorite">Favorite</string>
+    <string name="add_favorite">Add to watchlist</string>
     <string name="add_server">Add Server</string>
     <string name="add_user">Add User</string>
     <string name="audio">Audio</string>
@@ -49,7 +49,7 @@
     <string name="episodes">Episodes</string>
     <string name="error_loading_collection">Error loading collection %1$s</string>
     <string name="external_track">External</string>
-    <string name="favorites">Favorites</string>
+    <string name="favorites">Watchlist</string>
     <string name="file_size">Size</string>
     <string name="forced_track">Forced</string>
     <string name="genres">Genres</string>
@@ -106,7 +106,7 @@
     <string name="recommended">Recommended</string>
     <string name="record_program">Record Program</string>
     <string name="record_series">Record Series</string>
-    <string name="remove_favorite">Unfavorite</string>
+    <string name="remove_favorite">Remove from watchlist</string>
     <string name="restart">Restart</string>
     <string name="resume">Resume</string>
     <string name="save">Save</string>
@@ -207,7 +207,7 @@
     <string name="samples_title">Samples</string>
     <string name="featurettes_title">Featurettes</string>
     <string name="shorts_title">Shorts</string>
-    <string name="favorite_items_title">Favorite %s</string>
+    <string name="favorite_items_title">%s on watchlist</string>
 
     <plurals name="trailers">
         <item quantity="zero">Trailers</item>
@@ -946,7 +946,7 @@
     <string name="dim_percentage">Dim percentage</string>
     <string name="dim_screen">Dim screen</string>
     <string name="photo_albums">Photo albums</string>
-    <string name="no_favorites_found">No favorites found!</string>
+    <string name="no_favorites_found">Nothing on your watchlist!</string>
     <string name="remove_from_playlist">Remove from playlist</string>
     <string name="login_credentials_expired">Credentials expired, please login in again</string>
     <string name="login_not_authorized">You are not authorized to access the server at this time</string>
