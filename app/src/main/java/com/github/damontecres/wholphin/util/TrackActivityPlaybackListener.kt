@@ -26,11 +26,14 @@ import kotlin.time.Duration.Companion.seconds
 
 /**
  * Listens to playback and periodically saves playback activity to the server
+ *
+ * @param onPlaybackStopped called with the item ID after playback stopped has been reported to the server
  */
 @OptIn(UnstableApi::class)
 class TrackActivityPlaybackListener(
     private val api: ApiClient,
     private val player: Player,
+    private val onPlaybackStopped: suspend (UUID) -> Unit = {},
     private val getState: () -> PlaybackItemState?,
 ) : Player.Listener {
     private val coroutineScope = CoroutineScope(WholphinDispatchers.Main)
@@ -96,6 +99,8 @@ class TrackActivityPlaybackListener(
                         liveStreamId = state.liveStreamId,
                     ),
                 )
+                // The server marks the item played (if past the threshold) while handling the stop report
+                onPlaybackStopped.invoke(state.itemId)
             }
         }
     }

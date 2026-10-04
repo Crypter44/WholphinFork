@@ -46,6 +46,7 @@ import com.github.damontecres.wholphin.preferences.UserPreferences
 import com.github.damontecres.wholphin.preferences.enabled
 import com.github.damontecres.wholphin.services.DatePlayedService
 import com.github.damontecres.wholphin.services.DeviceProfileService
+import com.github.damontecres.wholphin.services.FavoriteWatchManager
 import com.github.damontecres.wholphin.services.ImageUrlService
 import com.github.damontecres.wholphin.services.MusicService
 import com.github.damontecres.wholphin.services.NavigationManager
@@ -157,6 +158,7 @@ class PlaybackViewModel
         private val imageUrlService: ImageUrlService,
         private val screensaverService: ScreensaverService,
         private val musicService: MusicService,
+        private val favoriteWatchManager: FavoriteWatchManager,
         @Assisted private val destination: Destination,
     ) : ViewModel(),
         Player.Listener,
@@ -834,6 +836,7 @@ class PlaybackViewModel
                             TrackActivityPlaybackListener(
                                 api = api,
                                 player = player,
+                                onPlaybackStopped = { favoriteWatchManager.removeFromWatchlistIfPlayed(it) },
                                 getState = { playbackItemState },
                             )
                         player.addListener(activityListener)

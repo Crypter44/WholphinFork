@@ -27,6 +27,7 @@ import com.github.damontecres.wholphin.data.model.BaseItem
 import com.github.damontecres.wholphin.data.model.PlaylistItem
 import com.github.damontecres.wholphin.data.model.SeriesTrackChoiceType
 import com.github.damontecres.wholphin.preferences.UserPreferences
+import com.github.damontecres.wholphin.services.FavoriteWatchManager
 import com.github.damontecres.wholphin.services.NavigationManager
 import com.github.damontecres.wholphin.services.PlaylistCreationResult
 import com.github.damontecres.wholphin.services.PlaylistCreator
@@ -73,6 +74,7 @@ class PlayExternalViewModel
         private val savedStateHandle: SavedStateHandle,
         @param:ApplicationContext private val context: Context,
         private val api: ApiClient,
+        private val favoriteWatchManager: FavoriteWatchManager,
         private val serverRepository: ServerRepository,
         private val itemPlaybackDao: ItemPlaybackDao,
         private val playlistCreator: PlaylistCreator,
@@ -358,6 +360,7 @@ class PlayExternalViewModel
                                     failed = false,
                                 ),
                             )
+                            favoriteWatchManager.removeFromWatchlistIfPlayed(itemId)
                         }
                     } else {
                         Timber.w(
