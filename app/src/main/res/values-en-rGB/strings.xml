@@ -1,14 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="add_favorite">Favourite</string>
-    <string name="favorites">Favourites</string>
+    <string name="add_favorite">Add to watchlist</string>
+    <string name="favorites">Watchlist</string>
     <string name="license_info">Licence information</string>
     <string name="record_program">Record Programme</string>
-    <string name="remove_favorite">Unfavourite</string>
+    <string name="remove_favorite">Remove from watchlist</string>
     <string name="voice_error_no_match">No speech recognised</string>
     <string name="one_click_pause_summary_on">Press D-Pad centre to pause/play</string>
     <string name="italic_font">Italicise font</string>
-    <string name="favorite_items_title">Favourite %s</string>
+    <string name="favorite_items_title">%s on watchlist</string>
     <string name="nav_drawer_pins">Customise Navigation Drawer Items</string>
     <string name="skip_commercials_behavior">Skip commercials behaviour</string>
     <string name="skip_intro_behavior">Skip intro behaviour</string>
