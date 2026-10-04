@@ -55,7 +55,6 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import com.github.damontecres.wholphin.R
 import com.github.damontecres.wholphin.data.model.Trailer
-import com.github.damontecres.wholphin.ui.AppColors
 import com.github.damontecres.wholphin.ui.FontAwesome
 import com.github.damontecres.wholphin.ui.PreviewTvSpec
 import com.github.damontecres.wholphin.ui.data.ChooseVersionParams
@@ -64,6 +63,7 @@ import com.github.damontecres.wholphin.ui.ifElse
 import com.github.damontecres.wholphin.ui.theme.PreviewInteractionSource
 import com.github.damontecres.wholphin.ui.theme.WholphinTheme
 import com.github.damontecres.wholphin.ui.tryRequestFocus
+import com.github.damontecres.wholphin.ui.watchlistColor
 import org.jellyfin.sdk.model.api.ItemSortBy
 import org.jellyfin.sdk.model.api.SortOrder
 import org.jellyfin.sdk.model.serializer.toUUIDOrNull
@@ -178,7 +178,8 @@ fun ExpandablePlayButtons(
                 title = if (favorite) R.string.remove_favorite else R.string.add_favorite,
                 iconStringRes = R.string.fa_bookmark,
                 onClick = favoriteOnClick,
-                iconColor = if (favorite) AppColors.Watchlist else Color.Unspecified,
+                iconColor = if (favorite) watchlistColor else Color.Unspecified,
+                focusedIconColor = Color.Unspecified,
                 modifier = Modifier.onFocusChanged(buttonOnFocusChanged),
             )
         }
@@ -346,6 +347,7 @@ fun ExpandableFaButton(
     modifier: Modifier = Modifier,
     interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
     iconColor: Color = Color.Unspecified,
+    focusedIconColor: Color = iconColor,
     enabled: Boolean = true,
 ) {
     val isFocused = interactionSource.collectIsFocusedAsState().value
@@ -369,7 +371,7 @@ fun ExpandableFaButton(
             Text(
                 text = stringResource(iconStringRes),
                 style = MaterialTheme.typography.titleSmall,
-                color = iconColor,
+                color = if (isFocused) focusedIconColor else iconColor,
                 fontSize = 16.sp,
                 fontFamily = FontAwesome,
                 textAlign = TextAlign.Center,

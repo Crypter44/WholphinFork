@@ -1,12 +1,15 @@
 package com.github.damontecres.wholphin.ui
 
 import android.content.res.Configuration.UI_MODE_TYPE_TELEVISION
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.tv.material3.MaterialTheme
 import com.github.damontecres.wholphin.R
 import com.github.damontecres.wholphin.services.ImageUrlService
 import org.jellyfin.sdk.model.api.ItemFields
@@ -14,6 +17,14 @@ import org.jellyfin.sdk.model.api.ItemFields
 // This file is for constants used for the UI
 
 val FontAwesome = FontFamily(Font(resId = R.font.fa_solid_900))
+
+/**
+ * Theme accent for an active watchlist (favorite) bookmark icon
+ */
+val watchlistColor: Color
+    @Composable
+    @ReadOnlyComposable
+    get() = MaterialTheme.colorScheme.tertiary
 
 val LocalImageUrlService =
     staticCompositionLocalOf<ImageUrlService> { throw IllegalStateException("LocalImageUrlService not set") }
@@ -32,11 +43,6 @@ object AppColors {
     val DarkPurple = Color(0xFF261370)
 
     val GoldenYellow = Color(0xFFDAB440)
-
-    /**
-     * Active colour for the watchlist (favorite) bookmark icon
-     */
-    val Watchlist = Color(0xFF1E88E5)
 
     object Discover {
         val Blue = Color(37, 99, 235)

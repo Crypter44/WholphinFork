@@ -22,7 +22,6 @@ import com.github.damontecres.wholphin.data.filter.DefaultFilterOptions
 import com.github.damontecres.wholphin.data.filter.FilterValueOption
 import com.github.damontecres.wholphin.data.filter.ItemFilterBy
 import com.github.damontecres.wholphin.data.model.GetItemsFilter
-import com.github.damontecres.wholphin.ui.AppColors
 import com.github.damontecres.wholphin.ui.components.DeleteButton
 import com.github.damontecres.wholphin.ui.components.ExpandableFaButton
 import com.github.damontecres.wholphin.ui.components.ExpandablePlayButton
@@ -30,6 +29,7 @@ import com.github.damontecres.wholphin.ui.components.FilterByButton
 import com.github.damontecres.wholphin.ui.components.SortByButton
 import com.github.damontecres.wholphin.ui.data.MovieSortOptions
 import com.github.damontecres.wholphin.ui.data.SortAndDirection
+import com.github.damontecres.wholphin.ui.watchlistColor
 import kotlin.time.Duration
 
 @Composable
@@ -85,7 +85,8 @@ fun CollectionButtons(
                     title = if (favorite) R.string.remove_favorite else R.string.add_favorite,
                     iconStringRes = R.string.fa_bookmark,
                     onClick = favoriteOnClick,
-                    iconColor = if (favorite) AppColors.Watchlist else Color.Unspecified,
+                    iconColor = if (favorite) watchlistColor else Color.Unspecified,
+                    focusedIconColor = Color.Unspecified,
                     modifier = Modifier,
                 )
             }

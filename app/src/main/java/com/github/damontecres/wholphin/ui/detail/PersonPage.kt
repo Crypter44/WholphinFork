@@ -46,7 +46,6 @@ import com.github.damontecres.wholphin.preferences.UserPreferences
 import com.github.damontecres.wholphin.services.FavoriteWatchManager
 import com.github.damontecres.wholphin.services.NavigationManager
 import com.github.damontecres.wholphin.services.SeerrService
-import com.github.damontecres.wholphin.ui.AppColors
 import com.github.damontecres.wholphin.ui.AspectRatios
 import com.github.damontecres.wholphin.ui.Cards
 import com.github.damontecres.wholphin.ui.ItemRowFields
@@ -72,6 +71,7 @@ import com.github.damontecres.wholphin.ui.rememberPosition
 import com.github.damontecres.wholphin.ui.theme.WholphinTheme
 import com.github.damontecres.wholphin.ui.tryRequestFocus
 import com.github.damontecres.wholphin.ui.util.ResStringProvider
+import com.github.damontecres.wholphin.ui.watchlistColor
 import com.github.damontecres.wholphin.util.ApiRequestPager
 import com.github.damontecres.wholphin.util.DataLoadingState
 import com.github.damontecres.wholphin.util.DiscoverRequestType
@@ -600,7 +600,8 @@ fun PersonHeader(
                 title = if (favorite) R.string.remove_favorite else R.string.add_favorite,
                 iconStringRes = R.string.fa_bookmark,
                 onClick = favoriteOnClick,
-                iconColor = if (favorite) AppColors.Watchlist else Color.Unspecified,
+                iconColor = if (favorite) watchlistColor else Color.Unspecified,
+                focusedIconColor = Color.Unspecified,
                 interactionSource = buttonInteractionSource,
                 modifier = Modifier,
             )

@@ -46,6 +46,7 @@ import com.github.damontecres.wholphin.ui.Cards
 import com.github.damontecres.wholphin.ui.FontAwesome
 import com.github.damontecres.wholphin.ui.LocalImageUrlService
 import com.github.damontecres.wholphin.ui.enableMarquee
+import com.github.damontecres.wholphin.ui.watchlistColor
 import org.jellyfin.sdk.model.api.ImageType
 
 /**
@@ -175,7 +176,7 @@ fun BannerCard(
                         Modifier
                             .align(Alignment.TopStart)
                             .padding(8.dp),
-                    color = AppColors.Watchlist,
+                    color = watchlistColor,
                     text = stringResource(R.string.fa_bookmark),
                     fontSize = 16.sp,
                     fontFamily = FontAwesome,

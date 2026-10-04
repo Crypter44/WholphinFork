@@ -48,7 +48,6 @@ import com.github.damontecres.wholphin.data.model.Trailer
 import com.github.damontecres.wholphin.data.model.studioNames
 import com.github.damontecres.wholphin.preferences.UserPreferences
 import com.github.damontecres.wholphin.services.TrailerService
-import com.github.damontecres.wholphin.ui.AppColors
 import com.github.damontecres.wholphin.ui.Cards
 import com.github.damontecres.wholphin.ui.RequestOrRestoreFocus
 import com.github.damontecres.wholphin.ui.cards.ExtrasRow
@@ -84,6 +83,7 @@ import com.github.damontecres.wholphin.ui.letNotEmpty
 import com.github.damontecres.wholphin.ui.nav.Destination
 import com.github.damontecres.wholphin.ui.rememberInt
 import com.github.damontecres.wholphin.ui.util.ResStringProvider
+import com.github.damontecres.wholphin.ui.watchlistColor
 import com.github.damontecres.wholphin.util.DataLoadingState
 import com.github.damontecres.wholphin.util.DiscoverRequestType
 import com.github.damontecres.wholphin.util.ExceptionHandler
@@ -446,7 +446,8 @@ fun SeriesDetailsContent(
                             title = if (favorite) R.string.remove_favorite else R.string.add_favorite,
                             iconStringRes = R.string.fa_bookmark,
                             onClick = favoriteOnClick,
-                            iconColor = if (favorite) AppColors.Watchlist else Color.Unspecified,
+                            iconColor = if (favorite) watchlistColor else Color.Unspecified,
+                            focusedIconColor = Color.Unspecified,
                             modifier =
                                 Modifier.onFocusChanged {
                                     if (it.isFocused) {

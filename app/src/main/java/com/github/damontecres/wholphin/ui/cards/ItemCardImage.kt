@@ -41,6 +41,7 @@ import com.github.damontecres.wholphin.ui.LocalImageUrlService
 import com.github.damontecres.wholphin.ui.gt
 import com.github.damontecres.wholphin.ui.isNotNullOrBlank
 import com.github.damontecres.wholphin.ui.logCoilError
+import com.github.damontecres.wholphin.ui.watchlistColor
 import org.jellyfin.sdk.model.api.ImageType
 
 /**
@@ -284,7 +285,7 @@ fun FavoriteIndicator(
     modifier: Modifier = Modifier,
     fontSize: TextUnit = 20.sp,
 ) = Text(
-    color = AppColors.Watchlist,
+    color = watchlistColor,
     text = stringResource(R.string.fa_bookmark),
     fontSize = fontSize,
     fontFamily = FontAwesome,
