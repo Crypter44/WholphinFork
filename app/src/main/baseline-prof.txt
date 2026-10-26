@@ -1,4 +1,27 @@
-# Private fork: AOT-compile all app code when installed with a speed-profile.
-# Library profiles (Compose, Coil, ...) are merged in automatically by AGP.
+# Private fork: AOT-compile all app code and the UI stack when installed with a speed-profile.
+# The library profiles shipped with Compose etc. only cover their own startup paths, which left
+# focus navigation running in the interpreter/JIT on the TV's slow 32-bit CPU.
 HSPLcom/github/damontecres/wholphin/**;->**(**)**
 Lcom/github/damontecres/wholphin/**;
+HSPLandroidx/compose/**;->**(**)**
+Landroidx/compose/**;
+HSPLandroidx/tv/**;->**(**)**
+Landroidx/tv/**;
+HSPLandroidx/navigation3/**;->**(**)**
+Landroidx/navigation3/**;
+HSPLandroidx/lifecycle/**;->**(**)**
+Landroidx/lifecycle/**;
+HSPLandroidx/collection/**;->**(**)**
+Landroidx/collection/**;
+HSPLcoil3/**;->**(**)**
+Lcoil3/**;
+HSPLkotlinx/coroutines/**;->**(**)**
+Lkotlinx/coroutines/**;
+HSPLkotlin/**;->**(**)**
+Lkotlin/**;
+HSPLokhttp3/**;->**(**)**
+Lokhttp3/**;
+HSPLokio/**;->**(**)**
+Lokio/**;
+HSPLorg/jellyfin/sdk/**;->**(**)**
+Lorg/jellyfin/sdk/**;

@@ -49,6 +49,8 @@
         android:usesCleartextTraffic="true"
         android:networkSecurityConfig="@xml/network_security_config"
         android:largeHeap="true">
+        <!-- Private fork: allow simpleperf/Perfetto profiling of the release build -->
+        <profileable android:shell="true" tools:targetApi="q" />
         <activity
             android:name=".MainActivity"
             android:exported="true"

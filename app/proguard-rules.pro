@@ -25,3 +25,6 @@
 
 # Keep external/native functions
 -keep class com.suyashbelekar.exoplayerhdrutils.libdovi.LibDovi { *; }
+
+# Private fork: keep class/method names readable for profiling and stack traces (shrinking/optimisation stay on)
+-dontobfuscate
