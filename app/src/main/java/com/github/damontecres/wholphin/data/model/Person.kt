@@ -35,7 +35,13 @@ data class Person(
                 name = dto.name,
                 role = personRole(context, dto.role, dto.type),
                 type = dto.type,
-                imageUrl = api.imageApi.getItemImageUrl(dto.id, ImageType.PRIMARY, tag = dto.primaryImageTag),
+                imageUrl =
+                    api.imageApi.getItemImageUrl(
+                        dto.id,
+                        ImageType.PRIMARY,
+                        fillHeight = PERSON_IMAGE_HEIGHT,
+                        tag = dto.primaryImageTag,
+                    ),
                 favorite = false,
             )
 
@@ -50,7 +56,13 @@ data class Person(
                 name = dto.name,
                 role = personRole(context, dto.role, dto.type),
                 type = dto.type,
-                imageUrl = api.imageApi.getItemImageUrl(dto.id, ImageType.PRIMARY, tag = dto.primaryImageTag),
+                imageUrl =
+                    api.imageApi.getItemImageUrl(
+                        dto.id,
+                        ImageType.PRIMARY,
+                        fillHeight = PERSON_IMAGE_HEIGHT,
+                        tag = dto.primaryImageTag,
+                    ),
                 favorite = favorite,
             )
     }
@@ -96,3 +108,6 @@ private val PersonKind.stringRes: Int?
             PersonKind.ALBUM_ARTIST -> R.string.artist
             else -> null
         }
+
+// Person cards are 108dp (216px) wide, request a 2:3 portrait of that size instead of the original
+private const val PERSON_IMAGE_HEIGHT = 324

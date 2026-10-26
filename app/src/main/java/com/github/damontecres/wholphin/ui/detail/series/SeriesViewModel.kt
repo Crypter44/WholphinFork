@@ -15,6 +15,7 @@ import com.github.damontecres.wholphin.data.model.Person
 import com.github.damontecres.wholphin.data.model.Trailer
 import com.github.damontecres.wholphin.preferences.AppPreferences
 import com.github.damontecres.wholphin.services.BackdropService
+import com.github.damontecres.wholphin.services.DetailsPreloader
 import com.github.damontecres.wholphin.services.ExtrasService
 import com.github.damontecres.wholphin.services.FavoriteWatchManager
 import com.github.damontecres.wholphin.services.MediaManagementService
@@ -99,6 +100,7 @@ class SeriesViewModel
         val serverReportService: ServerReportService,
         private val userPreferencesService: UserPreferencesService,
         private val backdropService: BackdropService,
+        private val detailsPreloader: DetailsPreloader,
         private val seerrService: SeerrService,
         private val mediaManagementService: MediaManagementService,
         @Assisted val seriesId: UUID,
@@ -141,7 +143,6 @@ class SeriesViewModel
                         _state.update { it.copy(canDeleteSeries = canDelete) }
                     }
                 }
-                backdropService.submit(series)
 
                 val seasonsDeferred = getSeasons(series, seasonEpisodeIds?.seasonNumber)
 
@@ -206,6 +207,10 @@ class SeriesViewModel
                     }
                 }
                 val remoteTrailers = trailerService.getRemoteTrailers(series)
+                val people =
+                    if (seriesPageType == SeriesPageType.DETAILS) peopleFavorites.getPeopleFor(series) else emptyList()
+                // Show the page only once its first screen of images is ready
+                detailsPreloader.preload(series, people)
                 this@SeriesViewModel.position.update {
                     it.copy(
                         episodeRowIndex =
@@ -218,18 +223,16 @@ class SeriesViewModel
                         seasons = seasons,
                         episodes = episodes,
                         trailers = remoteTrailers,
+                        people = people,
                     )
                 }
+                backdropService.submit(series, immediate = true)
 
                 if (seriesPageType == SeriesPageType.DETAILS) {
                     viewModelScope.launchIO {
                         trailerService.getLocalTrailers(series).letNotEmpty { localTrailers ->
                             _state.update { it.copy(trailers = localTrailers + remoteTrailers) }
                         }
-                    }
-                    viewModelScope.launchIO {
-                        val people = peopleFavorites.getPeopleFor(series)
-                        _state.update { it.copy(people = people) }
                     }
                     viewModelScope.launchIO {
                         val extras = extrasService.getExtras(series.id)

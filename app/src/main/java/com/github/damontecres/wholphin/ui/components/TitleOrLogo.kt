@@ -20,6 +20,7 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
 import com.github.damontecres.wholphin.data.model.BaseItem
+import com.github.damontecres.wholphin.services.ImageUrlService
 import com.github.damontecres.wholphin.ui.LocalImageUrlService
 import com.github.damontecres.wholphin.ui.logCoilError
 import org.jellyfin.sdk.model.api.BaseItemKind
@@ -90,23 +91,27 @@ fun TitleOrLogo(
 @Composable
 fun rememberLogoUrl(item: BaseItem?): String? {
     val imageUrlService = LocalImageUrlService.current
-    return remember(item?.id) {
-        if ((item?.type == BaseItemKind.EPISODE || item?.type == BaseItemKind.SEASON) &&
-            item.data.seriesId != null &&
-            item.data.parentLogoImageTag != null
-        ) {
-            imageUrlService.getItemImageUrl(
-                itemId = item.data.seriesId!!,
-                imageType = ImageType.LOGO,
-                tag = item.data.parentLogoImageTag.takeIf { item.data.parentLogoItemId == item.data.seriesId },
-            )
-        } else if (ImageType.LOGO in item?.data?.imageTags.orEmpty()) {
-            imageUrlService.getItemImageUrl(item, ImageType.LOGO)
-        } else {
-            null
-        }
-    }
+    return remember(item?.id) { logoUrl(imageUrlService, item) }
 }
+
+fun logoUrl(
+    imageUrlService: ImageUrlService,
+    item: BaseItem?,
+): String? =
+    if ((item?.type == BaseItemKind.EPISODE || item?.type == BaseItemKind.SEASON) &&
+        item.data.seriesId != null &&
+        item.data.parentLogoImageTag != null
+    ) {
+        imageUrlService.getItemImageUrl(
+            itemId = item.data.seriesId!!,
+            imageType = ImageType.LOGO,
+            tag = item.data.parentLogoImageTag.takeIf { item.data.parentLogoItemId == item.data.seriesId },
+        )
+    } else if (ImageType.LOGO in item?.data?.imageTags.orEmpty()) {
+        imageUrlService.getItemImageUrl(item, ImageType.LOGO)
+    } else {
+        null
+    }
 
 @Composable
 fun SimpleTitleOrLogo(

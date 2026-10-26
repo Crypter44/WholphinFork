@@ -9,6 +9,7 @@ import com.github.damontecres.wholphin.data.ServerRepository
 import com.github.damontecres.wholphin.data.model.BaseItem
 import com.github.damontecres.wholphin.data.model.ItemPlayback
 import com.github.damontecres.wholphin.services.BackdropService
+import com.github.damontecres.wholphin.services.DetailsPreloader
 import com.github.damontecres.wholphin.services.FavoriteWatchManager
 import com.github.damontecres.wholphin.services.MediaManagementService
 import com.github.damontecres.wholphin.services.NavigationManager
@@ -57,6 +58,7 @@ class EpisodeViewModel
         private val favoriteWatchManager: FavoriteWatchManager,
         private val userPreferencesService: UserPreferencesService,
         private val backdropService: BackdropService,
+        private val detailsPreloader: DetailsPreloader,
         private val mediaManagementService: MediaManagementService,
         @Assisted val itemId: UUID,
     ) : ViewModel() {
@@ -108,13 +110,15 @@ class EpisodeViewModel
                         }
                     val chosenStreams =
                         itemPlaybackRepository.getSelectedTracks(item.id, item, prefs)
+                    // Show the page only once its backdrop and logo are ready
+                    detailsPreloader.preload(item)
                     _state.update {
                         it.copy(
                             episode = DataLoadingState.Success(item),
                             chosenStreams = chosenStreams,
                         )
                     }
-                    backdropService.submit(item)
+                    backdropService.submit(item, immediate = true)
                 } catch (ex: CancellationException) {
                     throw ex
                 } catch (ex: Exception) {

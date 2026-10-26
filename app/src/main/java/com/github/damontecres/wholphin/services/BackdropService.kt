@@ -14,16 +14,19 @@ import coil3.request.ImageRequest
 import coil3.request.SuccessResult
 import coil3.request.allowHardware
 import coil3.request.bitmapConfig
+import coil3.request.transformations
 import com.github.damontecres.wholphin.data.model.BaseItem
 import com.github.damontecres.wholphin.data.model.DiscoverItem
 import com.github.damontecres.wholphin.preferences.AppPreferences
 import com.github.damontecres.wholphin.preferences.BackdropStyle
 import com.github.damontecres.wholphin.services.hilt.IoCoroutineScope
+import com.github.damontecres.wholphin.ui.nav.BackdropMaskTransformation
 import com.github.damontecres.wholphin.util.WholphinDispatchers
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -63,9 +66,31 @@ class BackdropService
         /**
          * Update the backdrop to use the specified item
          */
-        suspend fun submit(item: BaseItem) =
-            withContext(WholphinDispatchers.IO) {
-                submit(item.id.toString(), backdropUrl(item))
+        suspend fun submit(
+            item: BaseItem,
+            immediate: Boolean = false,
+        ) = withContext(WholphinDispatchers.IO) {
+            submit(item.id.toString(), backdropUrl(item), immediate)
+        }
+
+        /**
+         * Load the item's backdrop into the memory cache exactly as [com.github.damontecres.wholphin.ui.nav.Backdrop]
+         * requests it and extract its colours, so that it shows up instantly when submitted
+         */
+        suspend fun preload(item: BaseItem) =
+            coroutineScope {
+                val url = backdropUrl(item) ?: return@coroutineScope
+                launch { extractColorsFromBackdrop(url) }
+                launch {
+                    context.imageLoader.execute(
+                        ImageRequest
+                            .Builder(context)
+                            .data(url)
+                            .transformations(BackdropMaskTransformation(topScrim = true, isRtl = false))
+                            .size(BACKDROP_IMAGE_WIDTH, BACKDROP_IMAGE_HEIGHT)
+                            .build(),
+                    )
+                }
             }
 
         private fun backdropUrl(item: BaseItem): String? =
@@ -105,12 +130,13 @@ class BackdropService
         suspend fun submit(
             itemId: String,
             imageUrl: String?,
+            immediate: Boolean = false,
         ) = withContext(WholphinDispatchers.IO) {
             val current = backdropFlow.value
             if (current.itemId != itemId || current.imageUrl != imageUrl) {
                 // Keep showing the previous image and colours until focus settles on this item
                 _backdropFlow.update { it.copy(itemId = itemId) }
-                delay(BACKDROP_DEBOUNCE)
+                if (!immediate) delay(BACKDROP_DEBOUNCE)
                 if (_backdropFlow.value.itemId != itemId) {
                     // Focus already moved on, skip loading and analysing this backdrop
                     return@withContext
@@ -318,5 +344,6 @@ private const val PALETTE_IMAGE_SIZE = 256
 // Long enough to skip loading backdrops while a D-pad key is held down
 private val BACKDROP_DEBOUNCE = 150.milliseconds
 
-// The backdrop covers 70% of the 1920px wide UI
+// The backdrop covers 70% of the 1920x1080 UI
 private const val BACKDROP_IMAGE_WIDTH = 1344
+private const val BACKDROP_IMAGE_HEIGHT = 756
