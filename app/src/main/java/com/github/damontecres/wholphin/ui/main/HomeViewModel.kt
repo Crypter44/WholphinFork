@@ -310,6 +310,8 @@ class HomeViewModel
             }
         }
 
+        fun prefetchBackdrops(items: List<BaseItem>) = backdropService.prefetch(items)
+
         fun deleteItem(
             position: RowColumn,
             item: BaseItem,

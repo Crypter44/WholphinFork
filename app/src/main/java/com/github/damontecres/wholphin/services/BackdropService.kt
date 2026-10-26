@@ -18,13 +18,18 @@ import com.github.damontecres.wholphin.data.model.BaseItem
 import com.github.damontecres.wholphin.data.model.DiscoverItem
 import com.github.damontecres.wholphin.preferences.AppPreferences
 import com.github.damontecres.wholphin.preferences.BackdropStyle
+import com.github.damontecres.wholphin.services.hilt.IoCoroutineScope
 import com.github.damontecres.wholphin.util.WholphinDispatchers
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.time.Duration.Companion.milliseconds
 import org.jellyfin.sdk.model.api.BaseItemKind
@@ -46,7 +51,10 @@ class BackdropService
         @param:ApplicationContext private val context: Context,
         private val imageUrlService: ImageUrlService,
         private val preferences: DataStore<AppPreferences>,
+        @param:IoCoroutineScope private val ioScope: CoroutineScope,
     ) {
+        private var prefetchJob: Job? = null
+
         private val extractedColorCache = LruCache<String, ExtractedColors>(50)
 
         private val _backdropFlow = MutableStateFlow<BackdropResult>(BackdropResult.NONE)
@@ -57,15 +65,34 @@ class BackdropService
          */
         suspend fun submit(item: BaseItem) =
             withContext(WholphinDispatchers.IO) {
-                val imageUrl =
-                    if (item.type == BaseItemKind.GENRE) {
-                        item.imageUrlOverride
-                    } else {
-                        // Only request the size that is actually shown instead of the original (often 4K) image
-                        imageUrlService.getItemImageUrl(item, ImageType.BACKDROP, fillWidth = BACKDROP_IMAGE_WIDTH)
-                    }
-                submit(item.id.toString(), imageUrl)
+                submit(item.id.toString(), backdropUrl(item))
             }
+
+        private fun backdropUrl(item: BaseItem): String? =
+            if (item.type == BaseItemKind.GENRE) {
+                item.imageUrlOverride
+            } else {
+                // Only request the size that is actually shown instead of the original (often 4K) image
+                imageUrlService.getItemImageUrl(item, ImageType.BACKDROP, fillWidth = BACKDROP_IMAGE_WIDTH)
+            }
+
+        /**
+         * Download the backdrops of items that are likely to be focused next (into Coil's disk cache)
+         * and extract their colours, so they show up without waiting for the network.
+         * Cancels any previous prefetch that is still running.
+         */
+        fun prefetch(items: List<BaseItem>) {
+            prefetchJob?.cancel()
+            prefetchJob =
+                ioScope.launch {
+                    // Let the focused item's own backdrop go first
+                    delay(BACKDROP_DEBOUNCE * 2)
+                    items.forEach { item ->
+                        ensureActive()
+                        backdropUrl(item)?.let { extractColorsFromBackdrop(it) }
+                    }
+                }
+        }
 
         /**
          * Update the backdrop to use the specified discovered item

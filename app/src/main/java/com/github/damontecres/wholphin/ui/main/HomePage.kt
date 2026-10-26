@@ -223,6 +223,7 @@ fun HomePage(
                 loadingState = refreshing,
                 showClock = preferences.appPreferences.interfacePreferences.showClock,
                 onUpdateBackdrop = viewModel::updateBackdrop,
+                onPrefetchBackdrops = viewModel::prefetchBackdrops,
                 showLogo = preferences.appPreferences.interfacePreferences.showLogos,
                 showViewMore = true,
                 onClickViewMore = onClickViewMore,
@@ -291,6 +292,7 @@ fun HomePageContent(
     listState: LazyListState = rememberLazyListState(),
     takeFocus: Boolean = true,
     showEmptyRows: Boolean = false,
+    onPrefetchBackdrops: (List<BaseItem>) -> Unit = {},
     headerComposable: @Composable (focusedItem: BaseItem?) -> Unit = { focusedItem ->
         HomePageHeader(
             item = focusedItem,
@@ -337,6 +339,11 @@ fun HomePageContent(
     }
     LaunchedEffect(onUpdateBackdrop, focusedItem) {
         focusedItem?.let { onUpdateBackdrop.invoke(it) }
+    }
+    LaunchedEffect(onPrefetchBackdrops, focusedItem) {
+        if (focusedItem != null) {
+            onPrefetchBackdrops.invoke(neighbourItems(homeRows, position))
+        }
     }
     Box(modifier = modifier) {
         Column(
@@ -758,5 +765,27 @@ fun HomePageViewMoreCard(
         aspectRatio = aspectRatio,
         size = DpSize(height = viewOptions.heightDp.dp, width = Dp.Unspecified),
         showTitle = viewOptions.showTitles,
+    )
+}
+
+/**
+ * The items most likely to be focused next: up to two to each side in the same row, then the
+ * items above and below
+ */
+private fun neighbourItems(
+    homeRows: List<HomeRowLoadingState>,
+    position: RowColumn,
+): List<BaseItem> {
+    fun itemAt(
+        row: Int,
+        column: Int,
+    ) = (homeRows.getOrNull(row) as? HomeRowLoadingState.Success)?.items?.getOrNull(column)
+    return listOfNotNull(
+        itemAt(position.row, position.column + 1),
+        itemAt(position.row, position.column - 1),
+        itemAt(position.row, position.column + 2),
+        itemAt(position.row, position.column - 2),
+        itemAt(position.row + 1, position.column),
+        itemAt(position.row - 1, position.column),
     )
 }
