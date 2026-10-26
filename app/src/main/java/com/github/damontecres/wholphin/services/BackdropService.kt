@@ -102,6 +102,10 @@ class BackdropService
             imageUrl: String?,
         ) {
             delay(500)
+            if (_backdropFlow.value.itemId != itemId) {
+                // Focus already moved on, skip downloading and analysing this backdrop
+                return
+            }
             val backdropStyle =
                 preferences.data
                     .firstOrNull()
@@ -148,6 +152,8 @@ class BackdropService
                             .data(imageUrl)
                             .allowHardware(false)
                             .bitmapConfig(Bitmap.Config.ARGB_8888)
+                            // Palette scales down to ~112x112 anyway, so avoid decoding the full-size image
+                            .size(PALETTE_IMAGE_SIZE)
                             .build()
 
                     val result = loader.execute(request)
@@ -277,3 +283,5 @@ data class ExtractedColors(
         val DEFAULT = ExtractedColors(Color.Unspecified, Color.Unspecified, Color.Unspecified)
     }
 }
+
+private const val PALETTE_IMAGE_SIZE = 256
