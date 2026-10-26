@@ -212,6 +212,8 @@ class PlaybackViewModel
                         screensaverService.keepScreenOn(false)
                         disconnectPlayer()
                     }
+                    // Keep the screen on for the whole time the player is open, also while paused
+                    screensaverService.keepScreenOn(true)
                     init()
                 }
         }
@@ -1686,10 +1688,6 @@ class PlaybackViewModel
                     }
                 }
             }
-        }
-
-        override fun onIsPlayingChanged(isPlaying: Boolean) {
-            screensaverService.keepScreenOn(isPlaying)
         }
 
         override fun onAvailableCommandsChanged(availableCommands: Player.Commands) {

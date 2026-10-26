@@ -64,17 +64,18 @@ class ScreensaverService
 
         init {
             userPreferencesService.flow
-                .onEach { prefs ->
+                .onEach { _ ->
                     _state.update {
-                        val enabled =
-                            prefs.appPreferences.interfacePreferences.screensaverPreference.enabled
-                        keepScreenOnInternal(enabled)
+                        // Private fork: never start the in-app screensaver or dimming on idle and leave
+                        // keepScreenOn to playback/slideshow, so the TV's own screensaver (de.js.tvhome/.AmbientDream)
+                        // takes over. Preference updates (e.g. during playback) must not reset keepScreenOn.
+                        val enabled = false
                         ScreensaverState(
                             enabled = enabled,
                             enabledTemp = false,
                             active = false,
                             paused = false,
-                            dimEnabled = prefs.appPreferences.interfacePreferences.screensaverPreference.dimEnabled,
+                            dimEnabled = false,
                             dimActive = false,
                         )
                     }
