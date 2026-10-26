@@ -1,0 +1,4 @@
+# Private fork: AOT-compile all app code when installed with a speed-profile.
+# Library profiles (Compose, Coil, ...) are merged in automatically by AGP.
+HSPLcom/github/damontecres/wholphin/**;->**(**)**
+Lcom/github/damontecres/wholphin/**;

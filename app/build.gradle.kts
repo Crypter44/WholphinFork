@@ -6,7 +6,6 @@ import com.mikepenz.aboutlibraries.plugin.DuplicateMode
 import com.mikepenz.aboutlibraries.plugin.DuplicateRule
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import java.util.Base64
-import java.util.Properties
 
 plugins {
     alias(libs.plugins.android.application)
@@ -102,6 +101,8 @@ configure<ApplicationExtension> {
 
     buildTypes {
         release {
+            // Private fork: the release build replaces the sideloaded debug app on the TV
+            applicationIdSuffix = ".debug"
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(
@@ -112,15 +113,8 @@ configure<ApplicationExtension> {
             if (shouldSign.get()) {
                 signingConfig = signingConfigs.getByName("ci")
             } else {
-                val localPropertiesFile = project.rootProject.file("local.properties")
-                if (localPropertiesFile.exists()) {
-                    val properties = Properties()
-                    properties.load(localPropertiesFile.inputStream())
-                    val signingConfigName = properties["release.signing.config"]?.toString()
-                    if (signingConfigName != null) {
-                        signingConfig = signingConfigs.getByName(signingConfigName)
-                    }
-                }
+                // Private sideload: sign with the local debug keystore
+                signingConfig = signingConfigs.getByName("debug")
             }
         }
 
