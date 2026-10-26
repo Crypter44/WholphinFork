@@ -51,8 +51,9 @@ fun Backdrop(
     viewModel: ApplicationContentViewModel = hiltViewModel(),
     modifier: Modifier = Modifier,
     enableTopScrim: Boolean = true,
-    useExistingImageAsPlaceholder: Boolean = false,
-    crossfadeDuration: Duration = 800.milliseconds,
+    // Keep the previous backdrop until the next one is loaded and switch quickly, snappy beats smooth on the TV
+    useExistingImageAsPlaceholder: Boolean = true,
+    crossfadeDuration: Duration = 150.milliseconds,
 ) {
     val backdrop by viewModel.backdropService.backdropFlow.collectAsStateWithLifecycle()
     Backdrop(
@@ -76,8 +77,9 @@ fun Backdrop(
     backdropStyle: BackdropStyle,
     modifier: Modifier = Modifier,
     enableTopScrim: Boolean = true,
-    useExistingImageAsPlaceholder: Boolean = false,
-    crossfadeDuration: Duration = 800.milliseconds,
+    // Keep the previous backdrop until the next one is loaded and switch quickly, snappy beats smooth on the TV
+    useExistingImageAsPlaceholder: Boolean = true,
+    crossfadeDuration: Duration = 150.milliseconds,
 ) {
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val baseBackgroundColor = MaterialTheme.colorScheme.background
@@ -86,17 +88,17 @@ fun Backdrop(
     ) {
         val animPrimary by animateColorAsState(
             backdrop.primaryColor,
-            animationSpec = tween(1250),
+            animationSpec = tween(COLOR_ANIMATION_MS),
             label = "dynamic_backdrop_primary",
         )
         val animSecondary by animateColorAsState(
             backdrop.secondaryColor,
-            animationSpec = tween(1250),
+            animationSpec = tween(COLOR_ANIMATION_MS),
             label = "dynamic_backdrop_secondary",
         )
         val animTertiary by animateColorAsState(
             backdrop.tertiaryColor,
-            animationSpec = tween(1250),
+            animationSpec = tween(COLOR_ANIMATION_MS),
             label = "dynamic_backdrop_tertiary",
         )
         Box(
@@ -177,6 +179,8 @@ fun Backdrop(
         }
     }
 }
+
+private const val COLOR_ANIMATION_MS = 400
 
 // The dynamic colour gradients are very smooth, so render them at a fraction of the screen
 // resolution into a cached layer and let the GPU upscale it

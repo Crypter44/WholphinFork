@@ -26,6 +26,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
+import kotlin.time.Duration.Companion.milliseconds
 import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.ImageType
 import timber.log.Timber
@@ -60,7 +61,8 @@ class BackdropService
                     if (item.type == BaseItemKind.GENRE) {
                         item.imageUrlOverride
                     } else {
-                        imageUrlService.getItemImageUrl(item, ImageType.BACKDROP)
+                        // Only request the size that is actually shown instead of the original (often 4K) image
+                        imageUrlService.getItemImageUrl(item, ImageType.BACKDROP, fillWidth = BACKDROP_IMAGE_WIDTH)
                     }
                 submit(item.id.toString(), imageUrl)
             }
@@ -77,12 +79,17 @@ class BackdropService
             itemId: String,
             imageUrl: String?,
         ) = withContext(WholphinDispatchers.IO) {
-            if (backdropFlow.firstOrNull()?.imageUrl != imageUrl || imageUrl == null) {
+            val current = backdropFlow.value
+            if (current.itemId != itemId || current.imageUrl != imageUrl) {
+                // Keep showing the previous image and colours until focus settles on this item
+                _backdropFlow.update { it.copy(itemId = itemId) }
+                delay(BACKDROP_DEBOUNCE)
+                if (_backdropFlow.value.itemId != itemId) {
+                    // Focus already moved on, skip loading and analysing this backdrop
+                    return@withContext
+                }
                 _backdropFlow.update {
-                    it.copy(
-                        itemId = itemId,
-                        imageUrl = null,
-                    )
+                    if (it.itemId == itemId) it.copy(imageUrl = imageUrl) else it
                 }
                 extractColors(itemId, imageUrl)
             }
@@ -101,11 +108,6 @@ class BackdropService
             itemId: String,
             imageUrl: String?,
         ) {
-            delay(500)
-            if (_backdropFlow.value.itemId != itemId) {
-                // Focus already moved on, skip downloading and analysing this backdrop
-                return
-            }
             val backdropStyle =
                 preferences.data
                     .firstOrNull()
@@ -285,3 +287,9 @@ data class ExtractedColors(
 }
 
 private const val PALETTE_IMAGE_SIZE = 256
+
+// Long enough to skip loading backdrops while a D-pad key is held down
+private val BACKDROP_DEBOUNCE = 150.milliseconds
+
+// The backdrop covers 70% of the 1920px wide UI
+private const val BACKDROP_IMAGE_WIDTH = 1344
