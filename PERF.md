@@ -20,23 +20,24 @@ Die 15× LEFT öffnen am Zeilenanfang auch den Navigation-Drawer, das gehört al
 
 ## Vorher / Nachher
 
-| | Fork-Debug 1.0.8-20 (vorher) | Offizielles Release 1.0.9 | Fork-Release ohne Optimierung | **Fork-Release `perf/tv`** |
-|---|---|---|---|---|
-| ART-Status | `run-from-apk` (debuggable) | `speed-profile` | `speed-profile` | `speed-profile` |
-| Kaltstart (`TotalTime`) | 5,9–6,2 s | 0,5–0,6 s | 0,41–0,54 s | **0,39–0,41 s** |
-| Frames gerendert | 76 | 98 | 106–123 | **237–240** |
-| Janky frames | 93 % | 88 % | 88 % | **4 %** |
-| p50 | 113–129 ms | 85 ms | 85–89 ms | **13–21 ms** |
-| p90 | 250 ms | 125 ms | 121–125 ms | **28–34 ms** |
-| p95 | 400–950 ms | 129 ms | 125–129 ms | **34 ms** |
-| p99 | 1200 ms | 150 ms | 133–150 ms | **42–53 ms** |
-| Slow UI thread | 70 | 54–67 | 56–75 | **8–9** |
-| Slow issue draw commands | 71 | 86–91 | 93–106 | **9** |
-| GPU pro Frame (framestats, p50) | – | 47 ms | 49–51 ms | **8–16 ms** |
-| Schlechtester Frame bei DOWN (Zeilenwechsel) | – | – | 287 ms | **55–69 ms** (erster), danach ~22–28 ms |
-| TOTAL PSS | 251 MB | 152 MB | 187 MB | **101 MB** |
+| | Fork-Debug 1.0.8-20 (vorher) | Offizielles Release 1.0.9 | Fork-Release ohne Optimierung | Fork-Release, Render-Fixes | **Fork-Release `perf/tv` final** (+ schnelles Backdrop) |
+|---|---|---|---|---|---|
+| ART-Status | `run-from-apk` (debuggable) | `speed-profile` | `speed-profile` | `speed-profile` | `speed-profile` |
+| Kaltstart (`TotalTime`) | 5,9–6,2 s | 0,5–0,6 s | 0,41–0,54 s | 0,39–0,41 s | **0,39–0,41 s** |
+| Janky frames | 93 % | 88 % | 88 % | 4 % | **4–7 %** |
+| p50 | 113–129 ms | 85 ms | 85–89 ms | 13–21 ms | **31–34 ms** |
+| p90 | 250 ms | 125 ms | 121–125 ms | 28–34 ms | **36–42 ms** |
+| p95 | 400–950 ms | 129 ms | 125–129 ms | 34 ms | **38–42 ms** |
+| p99 | 1200 ms | 150 ms | 133–150 ms | 42–53 ms | **57–73 ms** |
+| Slow UI thread | 70 | 54–67 | 56–75 | 8–9 | **6–8** |
+| Slow issue draw commands | 71 | 86–91 | 93–106 | 9 | **6–9** |
+| GPU pro Frame (framestats, p50) | – | 47 ms | 49–51 ms | 8–16 ms | **17,5–18 ms** |
+| Schlechtester Frame bei DOWN (Zeilenwechsel) | – | – | 287 ms | 55–69 ms (erster), danach 22–28 ms | **57–72 ms (erster), danach 25–42 ms** |
+| TOTAL PSS | 251 MB | 152 MB | 187 MB | 101 MB | **117 MB** |
 
-Ziel (p50 < 33 ms, p90 < 50 ms) erreicht.
+Ziel p90 < 50 ms ist erreicht. p50 liegt mit 31–34 ms genau an der Grenze von 33 ms (3 von 4 Läufen darunter).
+
+Zur Einordnung: Die gfxinfo-Perzentile messen die Latenz von VSync bis „Frame fertig“, nicht den Abstand zwischen Frames. Die GPU braucht im finalen Stand ~17,5 ms pro Frame, also knapp mehr als ein VSync (16,7 ms). Deshalb landen die meisten Frames bei ~2 VSyncs Latenz (~33 ms), werden aber trotzdem pünktlich geliefert: nur 4–7 % verpassen ihre Deadline. In der Variante „Render-Fixes“ (Spalte davor) erschien das Backdrop beim schnellen Durchblättern gar nicht, weil es erst nach 500 ms kam. Dadurch lag die GPU dort bei 8–16 ms. Mit dem schnellen Backdrop, das der User wollte, wird jetzt bei jedem Schritt Bild plus Fade gerendert.
 
 ## Befunde
 
@@ -48,6 +49,8 @@ Ziel (p50 < 33 ms, p90 < 50 ms) erreicht.
 3. **Unnötige Hintergrundarbeit**: Jeder Fokuswechsel startete einen Download des Backdrops in voller Auflösung, das Dekodieren als ARGB-Bitmap und eine Palette-Analyse. Nichts davon wurde abgebrochen, wenn der Fokus weiterwanderte.
 4. **Profilabdeckung**: Die mitgelieferten Baseline-Profile der Bibliotheken decken nur deren Startpfade ab. Beim Zeilenwechsel (DOWN) lief Compose deshalb im Interpreter/JIT (simpleperf: 47 % „Jit thread pool“). Das ergab einen Frame von 287 ms. Mit `-m speed` waren es nur ~25 ms.
 
+5. **Nicht lohnend** (per Schalter gemessen, jeweils höchstens ~1–2 ms GPU, im Rauschen): Fade ganz weglassen, Prefetch aus, Fensterhintergrund und doppelte Vollbild-Surfaces entfernen.
+
 ## Änderungen
 
 | Commit | Änderung |
@@ -56,6 +59,8 @@ Ziel (p50 < 33 ms, p90 < 50 ms) erreicht.
 | Backdrop-Service | Farbextraktion bricht nach der 500-ms-Verzögerung ab, wenn der Fokus schon weiter ist. Für Palette wird das Bild nur mit 256 px dekodiert. |
 | Backdrop-Rendering | Die Gradients werden in 1/8 Auflösung in einen gecachten Layer gerendert und von der GPU hochskaliert. Das sieht identisch aus, weil die Verläufe sehr weich sind. Kanten-Fades und Top-Scrim werden per Coil-Transformation (`BackdropMaskTransformation`) **einmal beim Laden** in die Bitmap eingebacken, der Offscreen-Layer entfällt. Das Abdunkeln bei offenem Drawer übernimmt ein `SrcAtop`-Farbfilter. |
 | Baseline-Profil | `app/src/main/baseline-prof.txt` mit Wildcards für App-Code, Compose, TV-Material, Navigation3, Lifecycle, Coil, Coroutines, Kotlin, OkHttp/Okio und das Jellyfin-SDK. Damit kompiliert `speed-profile` den ganzen UI-Stack vorab, und das übersteht auch den Hintergrund-Dexopt des Systems. |
+| Backdrop schneller | Statt Bild sofort leeren, 500 ms fest warten, dann Download, Palette und 800-ms-Fade gilt jetzt: 150 ms Entprellung (beim Gedrückthalten werden keine Bilder geladen), dann wird das Bild sofort gesetzt. Die Farben folgen separat. Das alte Bild bleibt stehen, bis das neue geladen ist (`useExistingImageAsPlaceholder`). Fade 150 ms, Farbübergang 400 ms. Vom Server wird das Backdrop mit `fillWidth=1344` statt in Originalgröße angefordert. |
+| Backdrop-Prefetch | Sobald der Fokus ruht, lädt `BackdropService.prefetch` die Backdrops der Nachbarn (±2 in der Zeile, darüber und darunter) in den Coil-Disk-Cache und berechnet deren Farben. Beim nächsten Fokuswechsel ist dann nichts mehr übers Netz zu laden. Ein laufender Prefetch wird beim nächsten Fokuswechsel abgebrochen. |
 | Profiling | `<profileable android:shell="true"/>` im Manifest und `-dontobfuscate` in R8 (Shrinking und Optimierung bleiben aktiv), damit simpleperf und Stacktraces lesbar sind. |
 
 ## Bauen und installieren
