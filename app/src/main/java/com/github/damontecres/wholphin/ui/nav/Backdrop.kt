@@ -13,17 +13,18 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -32,6 +33,7 @@ import coil3.annotation.ExperimentalCoilApi
 import coil3.compose.AsyncImage
 import coil3.compose.useExistingImageAsPlaceholder
 import coil3.request.ImageRequest
+import coil3.request.transformations
 import coil3.request.transitionFactory
 import com.github.damontecres.wholphin.preferences.BackdropStyle
 import com.github.damontecres.wholphin.services.BackdropResult
@@ -101,6 +103,7 @@ fun Backdrop(
             modifier =
                 modifier
                     .fillMaxSize()
+                    .downscaledLayer(GRADIENT_DOWNSCALE)
                     .drawBehind {
                         drawRect(color = baseBackgroundColor)
                         val start = if (isRtl) size.width else 0f
@@ -159,59 +162,50 @@ fun Backdrop(
                         .data(backdrop.imageUrl)
                         .useExistingImageAsPlaceholder(useExistingImageAsPlaceholder)
                         .transitionFactory(CrossFadeFactory(crossfadeDuration))
+                        .transformations(BackdropMaskTransformation(enableTopScrim, isRtl))
                         .build(),
                 contentDescription = null,
+                colorFilter = if (drawerIsOpen) DrawerDimFilter else null,
                 contentScale = ContentScale.Fit,
                 alignment = Alignment.TopEnd,
                 modifier =
                     Modifier
                         .align(Alignment.TopEnd)
                         .fillMaxHeight(.7f)
-                        .fillMaxWidth(.7f)
-                        .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
-                        .drawWithContent {
-                            val start = if (isRtl) size.width else 0f
-                            drawContent()
-                            if (drawerIsOpen) {
-                                drawRect(
-                                    brush = SolidColor(Color.Black),
-                                    alpha = .75f,
-                                )
-                            }
-                            // Subtle top scrim for system UI readability (clock, tabs)
-                            if (enableTopScrim) {
-                                drawRect(
-                                    brush =
-                                        Brush.verticalGradient(
-                                            colorStops =
-                                                arrayOf(
-                                                    0f to Color.Black.copy(alpha = TOP_SCRIM_ALPHA),
-                                                    TOP_SCRIM_END_FRACTION to Color.Transparent,
-                                                ),
-                                        ),
-                                    blendMode = BlendMode.Multiply,
-                                )
-                            }
-                            drawRect(
-                                brush =
-                                    Brush.horizontalGradient(
-                                        colors = listOf(Color.Transparent, Color.Black),
-                                        startX = start,
-                                        endX = size.width * 0.6f,
-                                    ),
-                                blendMode = BlendMode.DstIn,
-                            )
-                            drawRect(
-                                brush =
-                                    Brush.verticalGradient(
-                                        colors = listOf(Color.Black, Color.Transparent),
-                                        startY = 0f,
-                                        endY = size.height,
-                                    ),
-                                blendMode = BlendMode.DstIn,
-                            )
-                        },
+                        .fillMaxWidth(.7f),
             )
         }
     }
 }
+
+// The dynamic colour gradients are very smooth, so render them at a fraction of the screen
+// resolution into a cached layer and let the GPU upscale it
+private const val GRADIENT_DOWNSCALE = 8
+
+// Darkens only the image's own pixels, like the translucent black rect drawn into the old offscreen layer
+private val DrawerDimFilter = ColorFilter.tint(Color.Black.copy(alpha = .75f), BlendMode.SrcAtop)
+
+/**
+ * Lays out the content at 1/[factor] of the available size in its own offscreen layer and scales
+ * that layer up to fill the space
+ */
+private fun Modifier.downscaledLayer(factor: Int) =
+    layout { measurable, constraints ->
+        val width = constraints.maxWidth
+        val height = constraints.maxHeight
+        val placeable =
+            measurable.measure(
+                Constraints.fixed(
+                    (width / factor).coerceAtLeast(1),
+                    (height / factor).coerceAtLeast(1),
+                ),
+            )
+        layout(width, height) {
+            placeable.placeWithLayer(0, 0) {
+                scaleX = width.toFloat() / placeable.width
+                scaleY = height.toFloat() / placeable.height
+                transformOrigin = TransformOrigin(0f, 0f)
+                compositingStrategy = CompositingStrategy.Offscreen
+            }
+        }
+    }
