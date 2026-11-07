@@ -13,6 +13,7 @@ import com.github.damontecres.wholphin.data.model.SeriesTrackChoiceType
 import com.github.damontecres.wholphin.preferences.AppPreferences
 import com.github.damontecres.wholphin.preferences.UserPreferences
 import com.github.damontecres.wholphin.preferences.updatePlaybackPreferences
+import com.github.damontecres.wholphin.services.FavoriteWatchManager
 import com.github.damontecres.wholphin.services.NavigationManager
 import com.github.damontecres.wholphin.services.PlaylistCreationResult
 import com.github.damontecres.wholphin.services.PlaylistCreator
@@ -74,6 +75,7 @@ class PlayExternalViewModelTest {
     private val videosApi = mockk<VideosApi>()
     private val subtitleApi = mockk<SubtitleApi>()
     private val playStateApi = mockk<PlayStateApi>(relaxed = true)
+    private val favoriteWatchManager = mockk<FavoriteWatchManager>(relaxed = true)
     private val serverRepository = mockk<ServerRepository>()
     private val itemPlaybackDao = mockk<ItemPlaybackDao>()
     private val playlistCreator = mockk<PlaylistCreator>()
@@ -158,6 +160,7 @@ class PlayExternalViewModelTest {
                 SavedStateHandle(),
                 context,
                 api,
+                favoriteWatchManager,
                 serverRepository,
                 itemPlaybackDao,
                 playlistCreator,
