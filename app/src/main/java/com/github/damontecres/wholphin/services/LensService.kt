@@ -179,15 +179,21 @@ class LensService
             if (width != null && height != null && height > 0) {
                 val aspect = width.toFloat() / height
                 // Encoded scope cannot contain full-height scenes, 4:3 is never scope
-                if (aspect >= LetterboxDetector.WIDE_ASPECT) return true
-                if (aspect < 1.7f) return false
+                if (aspect >= LetterboxDetector.WIDE_ASPECT || aspect < 1.7f) {
+                    Timber.i("Aspect of %s from video stream: %sx%s", item.name, width, height)
+                    return aspect >= LetterboxDetector.WIDE_ASPECT
+                }
             }
 
             val info =
                 item.trickplay
                     ?.get(source.id)
                     ?.values
-                    ?.minByOrNull { it.width } ?: return null
+                    ?.minByOrNull { it.width }
+            if (info == null) {
+                Timber.i("No trickplay images for %s (source %s, have %s)", item.name, source.id, item.trickplay?.keys)
+                return null
+            }
             val perSheet = info.tileWidth * info.tileHeight
             if (perSheet <= 0 || info.thumbnailCount <= 0 || info.interval <= 0) return null
             val runtimeMs =
@@ -201,7 +207,11 @@ class LensService
             val sheets = (info.thumbnailCount + perSheet - 1) / perSheet
             for (sheet in 0 until sheets) {
                 val url = api.trickplayApi.getTrickplayTileImageUrl(item.id, info.width, sheet, sourceId)
-                val bitmap = loadBitmap(url) ?: return null
+                val bitmap = loadBitmap(url)
+                if (bitmap == null) {
+                    Timber.w("Could not load trickplay sheet %s of %s", sheet, item.name)
+                    return null
+                }
                 val pixels = IntArray(bitmap.width * bitmap.height)
                 bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
                 for (tile in 0 until perSheet) {
@@ -215,7 +225,7 @@ class LensService
                     frames.add(LetterboxDetector.classify(pixels, bitmap.width, x, y, info.width, info.height))
                 }
             }
-            Timber.d(
+            Timber.i(
                 "Aspect analysis for %s: %s wide, %s full, %s unknown",
                 item.name,
                 frames.count { it == FrameAspect.WIDE },
