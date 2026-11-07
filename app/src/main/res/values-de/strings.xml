@@ -759,4 +759,8 @@
     <string name="series">Reihen</string>
     <string name="force_enable">Aktivieren erzwingen</string>
     <string name="force_disable">Deaktivieren erzwingen</string>
+    <string name="projector">Beamer</string>
+    <string name="projector_lens_switching">Epson-Lens automatisch umschalten (21:9 bei Scope-Filmen)</string>
+    <string name="projector_host">Beamer-Adresse</string>
+    <string name="projector_host_summary">Leer = automatisch suchen</string>
 </resources>

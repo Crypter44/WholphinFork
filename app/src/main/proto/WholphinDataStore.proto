@@ -94,6 +94,8 @@ message PlaybackPreferences {
   string external_player = 24;
   bool cinema_mode = 25;
   DpadSeekMode dpad_seek_mode = 26;
+  bool projector_lens_switching = 27;
+  string projector_host = 28;
 }
 
 enum DpadSeekMode {

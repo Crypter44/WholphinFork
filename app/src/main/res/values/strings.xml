@@ -988,4 +988,8 @@
     <string name="home_settings_source_web">User web client</string>
     <string name="managed_by_server">Managed by server</string>
     <string name="error">Error</string>
+    <string name="projector">Projector</string>
+    <string name="projector_lens_switching">Switch Epson lens memory (21:9 for scope movies)</string>
+    <string name="projector_host">Projector address</string>
+    <string name="projector_host_summary">Empty = search automatically</string>
 </resources>

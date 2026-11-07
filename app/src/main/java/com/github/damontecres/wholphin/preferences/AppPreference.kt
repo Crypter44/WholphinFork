@@ -933,6 +933,34 @@ sealed interface AppPreference<Pref, T> {
                 summaryOff = R.string.disabled,
             )
 
+        val ProjectorLensSwitching =
+            AppSwitchPreference<AppPreferences>(
+                title = R.string.projector_lens_switching,
+                defaultValue = false,
+                getter = { it.playbackPreferences.projectorLensSwitching },
+                setter = { prefs, value ->
+                    prefs.updatePlaybackPreferences { projectorLensSwitching = value }
+                },
+                summaryOn = R.string.automatic,
+                summaryOff = R.string.disabled,
+            )
+
+        val ProjectorHost =
+            object : AppStringPreference<AppPreferences>(
+                title = R.string.projector_host,
+                defaultValue = "",
+                getter = { it.playbackPreferences.projectorHost },
+                setter = { prefs, value ->
+                    prefs.updatePlaybackPreferences { projectorHost = value.trim() }
+                },
+                summary = null,
+            ) {
+                override fun summary(
+                    context: Context,
+                    value: String?,
+                ): String? = value?.takeIf { it.isNotBlank() } ?: context.getString(R.string.projector_host_summary)
+            }
+
         val PlayerBackendPref =
             AppChoicePreference<AppPreferences, PlayerBackend>(
                 title = R.string.player_backend,
@@ -1334,6 +1362,19 @@ val advancedPreferences =
                         AppPreference.RefreshRateSwitching,
                         AppPreference.ResolutionSwitching,
                         AppPreference.PlaybackDebugInfo,
+                    ),
+            ),
+        )
+        add(
+            PreferenceGroup(
+                title = R.string.projector,
+                preferences = listOf(AppPreference.ProjectorLensSwitching),
+                conditionalPreferences =
+                    listOf(
+                        ConditionalPreferences(
+                            { it.playbackPreferences.projectorLensSwitching },
+                            listOf(AppPreference.ProjectorHost),
+                        ),
                     ),
             ),
         )

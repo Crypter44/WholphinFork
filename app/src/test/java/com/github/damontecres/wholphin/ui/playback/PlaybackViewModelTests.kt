@@ -134,6 +134,7 @@ class PlaybackViewModelTests {
             userPreferencesService = mockUserPreferencesService,
             imageUrlService = mockImageUrlService,
             screensaverService = mockScreensaverService,
+            lensService = mockk(relaxed = true),
             musicService = mockMusicService,
             favoriteWatchManager = mockFavoriteWatchManager,
             destination = destination,

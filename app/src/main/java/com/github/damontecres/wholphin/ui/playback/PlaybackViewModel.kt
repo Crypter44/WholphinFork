@@ -54,6 +54,7 @@ import com.github.damontecres.wholphin.services.PlayerFactory
 import com.github.damontecres.wholphin.services.PlaylistCreationResult
 import com.github.damontecres.wholphin.services.PlaylistCreator
 import com.github.damontecres.wholphin.services.RefreshRateService
+import com.github.damontecres.wholphin.services.LensService
 import com.github.damontecres.wholphin.services.ScreensaverService
 import com.github.damontecres.wholphin.services.StreamChoiceService
 import com.github.damontecres.wholphin.services.UserPreferencesService
@@ -157,6 +158,7 @@ class PlaybackViewModel
         private val userPreferencesService: UserPreferencesService,
         private val imageUrlService: ImageUrlService,
         private val screensaverService: ScreensaverService,
+        private val lensService: LensService,
         private val musicService: MusicService,
         private val favoriteWatchManager: FavoriteWatchManager,
         @Assisted private val destination: Destination,
@@ -210,6 +212,7 @@ class PlaybackViewModel
                 viewModelScope.launchIO {
                     addCloseable {
                         screensaverService.keepScreenOn(false)
+                        lensService.onPlaybackClosed()
                         disconnectPlayer()
                     }
                     // Keep the screen on for the whole time the player is open, also while paused
@@ -535,6 +538,8 @@ class PlaybackViewModel
                             val is4k = (it.width ?: 0) > 2560 || (it.height ?: 0) > 1440
                             SimpleVideoStream(it.index, isHdr, is4k)
                         }
+
+                if (playlistItem is PlaylistItem.Media) lensService.onPlay(item, mediaSource)
 
                 // Create the correct player for the media
                 createPlayer(videoStream?.hdr == true, videoStream?.is4k == true)
