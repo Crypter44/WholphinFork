@@ -43,7 +43,7 @@ import kotlin.coroutines.resume
 /**
  * Drives Nanoleaf panels (local OpenAPI, port 16021) along with the app:
  * - while Wholphin is visible, the panels show the colors of the dynamic backdrop at full brightness
- * - a movie starts with a short white flash, then the panels go off
+ * - a movie or episode starts with a short white flash, then the panels go off
  * - when the credits begin (outro media segment), warm house lights come up slowly
  * - back in the app the backdrop colors return, leaving the app restores the scene from before
  */
@@ -132,9 +132,9 @@ class NanoleafService
                 }
             }
 
-        /** Called when the player starts [item], only movies flash and go dark */
+        /** Called when the player starts [item], movies and episodes flash and go dark */
         fun onPlay(item: BaseItem) {
-            if (item.type != BaseItemKind.MOVIE) return
+            if (item.type != BaseItemKind.MOVIE && item.type != BaseItemKind.EPISODE) return
             launchLocked {
                 if (!enabled()) return@launchLocked
                 stopAmbient()

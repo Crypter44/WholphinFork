@@ -45,9 +45,9 @@ object NanoleafAnimation {
         }
     }
 
-    private const val UP_WAVE = 30
-    private const val UP_TO_EMBER = 15
-    private const val UP_TO_AMBER = 25
+    private const val UP_WAVE = 40
+    private const val UP_TO_EMBER = 20
+    private const val UP_TO_AMBER = 33
     const val LIGHTS_UP_MS = (1 + UP_WAVE + UP_TO_EMBER + UP_TO_AMBER) * 100L
 
     /**
