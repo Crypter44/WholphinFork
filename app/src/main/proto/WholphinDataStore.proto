@@ -96,6 +96,8 @@ message PlaybackPreferences {
   DpadSeekMode dpad_seek_mode = 26;
   bool projector_lens_switching = 27;
   string projector_host = 28;
+  bool nanoleaf_lights = 29;
+  string nanoleaf_host = 30;
 }
 
 enum DpadSeekMode {

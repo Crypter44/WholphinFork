@@ -763,4 +763,11 @@
     <string name="projector_lens_switching">Epson-Lens automatisch umschalten (21:9 bei Scope-Filmen)</string>
     <string name="projector_host">Beamer-Adresse</string>
     <string name="projector_host_summary">Leer = automatisch suchen</string>
+    <string name="nanoleaf">Nanoleaf</string>
+    <string name="nanoleaf_lights">Nanoleaf beim Filmstart dimmen</string>
+    <string name="nanoleaf_host">Nanoleaf-Adresse</string>
+    <string name="nanoleaf_pair">Nanoleaf koppeln</string>
+    <string name="nanoleaf_pair_summary">Power-Taste 5–7 s halten, bis die LEDs blinken, dann klicken</string>
+    <string name="nanoleaf_paired">Gekoppelt mit %1$s</string>
+    <string name="nanoleaf_test">Animation testen</string>
 </resources>

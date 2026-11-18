@@ -992,4 +992,11 @@
     <string name="projector_lens_switching">Switch Epson lens memory (21:9 for scope movies)</string>
     <string name="projector_host">Projector address</string>
     <string name="projector_host_summary">Empty = search automatically</string>
+    <string name="nanoleaf">Nanoleaf</string>
+    <string name="nanoleaf_lights">Dim Nanoleaf lights when a movie starts</string>
+    <string name="nanoleaf_host">Nanoleaf address</string>
+    <string name="nanoleaf_pair">Pair Nanoleaf</string>
+    <string name="nanoleaf_pair_summary">Hold the power button for 5–7 s until the LEDs flash, then click</string>
+    <string name="nanoleaf_paired">Paired with %1$s</string>
+    <string name="nanoleaf_test">Test animation</string>
 </resources>

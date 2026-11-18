@@ -386,6 +386,38 @@ fun PreferencesContent(
                                     )
                                 }
 
+                                AppPreference.NanoleafPair -> {
+                                    var pairedHost by remember {
+                                        mutableStateOf(viewModel.nanoleafService.pairedHost)
+                                    }
+                                    ClickPreference(
+                                        title = stringResource(pref.title),
+                                        onClick = {
+                                            scope.launch(ExceptionHandler()) {
+                                                val message = viewModel.nanoleafService.pair()
+                                                pairedHost = viewModel.nanoleafService.pairedHost
+                                                Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+                                            }
+                                        },
+                                        modifier = focusModifier,
+                                        summary =
+                                            pairedHost?.let { stringResource(R.string.nanoleaf_paired, it) }
+                                                ?: stringResource(R.string.nanoleaf_pair_summary),
+                                        onLongClick = {},
+                                        interactionSource = interactionSource,
+                                    )
+                                }
+
+                                AppPreference.NanoleafTest -> {
+                                    ClickPreference(
+                                        title = stringResource(pref.title),
+                                        onClick = { viewModel.nanoleafService.test() },
+                                        modifier = focusModifier,
+                                        onLongClick = {},
+                                        interactionSource = interactionSource,
+                                    )
+                                }
+
                                 AppPreference.ClearImageCache -> {
                                     val summary =
                                         remember(cacheUsage) {

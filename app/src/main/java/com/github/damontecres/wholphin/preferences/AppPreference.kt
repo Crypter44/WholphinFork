@@ -961,6 +961,41 @@ sealed interface AppPreference<Pref, T> {
                 ): String? = value?.takeIf { it.isNotBlank() } ?: context.getString(R.string.projector_host_summary)
             }
 
+        val NanoleafLights =
+            AppSwitchPreference<AppPreferences>(
+                title = R.string.nanoleaf_lights,
+                defaultValue = false,
+                getter = { it.playbackPreferences.nanoleafLights },
+                setter = { prefs, value -> prefs.updatePlaybackPreferences { nanoleafLights = value } },
+                summaryOn = R.string.enabled,
+                summaryOff = R.string.disabled,
+            )
+
+        val NanoleafHost =
+            object : AppStringPreference<AppPreferences>(
+                title = R.string.nanoleaf_host,
+                defaultValue = "",
+                getter = { it.playbackPreferences.nanoleafHost },
+                setter = { prefs, value -> prefs.updatePlaybackPreferences { nanoleafHost = value.trim() } },
+                summary = null,
+            ) {
+                override fun summary(
+                    context: Context,
+                    value: String?,
+                ): String? = value?.takeIf { it.isNotBlank() } ?: context.getString(R.string.projector_host_summary)
+            }
+
+        val NanoleafPair =
+            AppClickablePreference<AppPreferences>(
+                title = R.string.nanoleaf_pair,
+                summary = R.string.nanoleaf_pair_summary,
+            )
+
+        val NanoleafTest =
+            AppClickablePreference<AppPreferences>(
+                title = R.string.nanoleaf_test,
+            )
+
         val PlayerBackendPref =
             AppChoicePreference<AppPreferences, PlayerBackend>(
                 title = R.string.player_backend,
@@ -1374,6 +1409,19 @@ val advancedPreferences =
                         ConditionalPreferences(
                             { it.playbackPreferences.projectorLensSwitching },
                             listOf(AppPreference.ProjectorHost),
+                        ),
+                    ),
+            ),
+        )
+        add(
+            PreferenceGroup(
+                title = R.string.nanoleaf,
+                preferences = listOf(AppPreference.NanoleafLights),
+                conditionalPreferences =
+                    listOf(
+                        ConditionalPreferences(
+                            { it.playbackPreferences.nanoleafLights },
+                            listOf(AppPreference.NanoleafHost, AppPreference.NanoleafPair, AppPreference.NanoleafTest),
                         ),
                     ),
             ),
