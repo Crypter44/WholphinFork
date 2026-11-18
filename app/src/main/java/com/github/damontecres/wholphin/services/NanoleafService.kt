@@ -74,8 +74,8 @@ class NanoleafService
         private var visible = false
         private var ambientJob: Job? = null
 
-        /** Whether the panels are on at full brightness for the ambient colors */
-        private var ambientLit = false
+        /** Brightness set for the ambient colors, null if the panels are not showing them */
+        private var ambientBrightness: Int? = null
 
         /** Scene before the app took over the panels */
         private var saved: Scene? = null
@@ -232,12 +232,18 @@ class NanoleafService
             time: Int,
         ) {
             val api = api() ?: return
-            val data = NanoleafAnimation.ambient(panels(api), topLeft, topRight, bottomRight, time) ?: return
+            val panels = panels(api)
+            val colors = NanoleafAnimation.ambient(panels, topLeft, topRight, bottomRight, time)
+            // Pages without backdrop colors (e.g. a library without backdrop) get a soft warm light
+            val data = colors ?: NanoleafAnimation.solid(panels, NanoleafAnimation.NEUTRAL_WARM, NEUTRAL_FADE)
+            val brightness = if (colors != null) 100 else NEUTRAL_BRIGHTNESS
             display(api, data)
             Timber.i("Nanoleaf ambient %06X %06X %06X", topLeft ?: 0, topRight ?: 0, bottomRight ?: 0)
-            if (!ambientLit) {
-                request("PUT", "$api/state", JSONObject().put("on", value(true)).put("brightness", value(100))).ensureOk()
-                ambientLit = true
+            if (ambientBrightness != brightness) {
+                val change = value(brightness)
+                if (ambientBrightness != null) change.put("duration", 1)
+                request("PUT", "$api/state", JSONObject().put("on", value(true)).put("brightness", change)).ensureOk()
+                ambientBrightness = brightness
             }
         }
 
@@ -248,7 +254,7 @@ class NanoleafService
             display(api, NanoleafAnimation.flash(panels(api)))
             delay(NanoleafAnimation.FLASH_MS + 200)
             request("PUT", "$api/state", JSONObject().put("on", value(false))).ensureOk()
-            ambientLit = false
+            ambientBrightness = null
             Timber.i("Nanoleaf flash, lights off")
         }
 
@@ -256,7 +262,7 @@ class NanoleafService
             val api = api() ?: return
             display(api, NanoleafAnimation.houseLightsUp(panels(api)))
             request("PUT", "$api/state", JSONObject().put("on", value(true)).put("brightness", value(HOUSE_BRIGHTNESS))).ensureOk()
-            ambientLit = false
+            ambientBrightness = null
             Timber.i("Nanoleaf house lights up")
         }
 
@@ -317,7 +323,7 @@ class NanoleafService
         private suspend fun restore() {
             val scene = saved ?: return
             saved = null
-            ambientLit = false
+            ambientBrightness = null
             val api = api() ?: return
             if (!scene.on) {
                 request("PUT", "$api/state", JSONObject().put("on", value(false))).ensureOk()
@@ -469,6 +475,8 @@ class NanoleafService
             private const val AMBIENT_RETURN_FADE = 20
             private const val AMBIENT_STEP = 4
             private const val AMBIENT_DEBOUNCE_MS = 300L
+            private const val NEUTRAL_FADE = 10
+            private const val NEUTRAL_BRIGHTNESS = 60
 
             /** Rhythm module and Shapes controller have no LEDs */
             private val NO_LIGHT_SHAPES = setOf(1, 12)

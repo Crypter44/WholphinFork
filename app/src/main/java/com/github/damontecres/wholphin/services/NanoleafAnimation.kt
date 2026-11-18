@@ -93,6 +93,16 @@ object NanoleafAnimation {
         }
     }
 
+    /** All panels in one [rgb] color, fading in over [time] */
+    fun solid(
+        panels: List<Panel>,
+        rgb: IntArray,
+        time: Int,
+    ): String = build(panels) { _, sb -> frame(sb, rgb, time) }
+
+    /** Soft warm white for pages without backdrop colors */
+    val NEUTRAL_WARM = intArrayOf(255, 170, 90)
+
     /** Scales a color so its brightest channel is 255, keeping hue and saturation */
     internal fun fullPower(
         r: Float,
