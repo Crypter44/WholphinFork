@@ -68,6 +68,8 @@ fun CollectionFolderTv(
     TabbedPage(
         itemId = destination.itemId.toString(),
         tabs = tabs,
+        // Open the library itself, not the recommendations
+        defaultTab = 1,
         modifier = modifier,
         showTabs = showHeader,
     ) { tabIndex, tabDetails ->

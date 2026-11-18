@@ -46,13 +46,15 @@ class TabViewModel
         private val rememberedTabService: RememberedTabService,
         private val backdropService: BackdropService,
         @param:Assisted private val itemId: String,
-        @param:Assisted private val tabCount: Int,
+        @param:Assisted("tabCount") private val tabCount: Int,
+        @param:Assisted("defaultTab") private val defaultTab: Int,
     ) : ViewModel() {
         @AssistedFactory
         interface Factory {
             fun create(
                 itemId: String,
-                tabCount: Int,
+                @Assisted("tabCount") tabCount: Int,
+                @Assisted("defaultTab") defaultTab: Int,
             ): TabViewModel
         }
 
@@ -74,9 +76,9 @@ class TabViewModel
                         } catch (ex: Exception) {
                             Timber.e(ex, "Error getting tab for %s", itemId)
                             null
-                        } ?: 0
+                        } ?: defaultTab
                     } else {
-                        0
+                        defaultTab
                     }
                 _state.value = startingTab
             }
@@ -123,10 +125,11 @@ fun TabbedPage(
     tabs: List<TabDetails>,
     modifier: Modifier = Modifier,
     showTabs: Boolean = true,
+    defaultTab: Int = 0,
     viewModel: TabViewModel =
         hiltViewModel<TabViewModel, TabViewModel.Factory>(
             key = "$itemId-${tabs.size}",
-            creationCallback = { it.create(itemId, tabs.size) },
+            creationCallback = { it.create(itemId, tabs.size, defaultTab.coerceIn(0, tabs.size - 1)) },
         ),
     tabContent: @Composable (Int, TabDetails) -> Unit,
 ) {
