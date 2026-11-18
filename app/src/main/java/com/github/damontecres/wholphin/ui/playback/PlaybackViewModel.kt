@@ -1217,6 +1217,7 @@ class PlaybackViewModel
                                         currentSegment.type,
                                     )
                                 }
+                                if (currentSegment.type == MediaSegmentType.OUTRO) nanoleafService.onCredits()
                                 val state = state.value
 
                                 if (currentSegment.type == MediaSegmentType.OUTRO &&

@@ -34,6 +34,7 @@ import androidx.tv.material3.Surface
 import com.github.damontecres.wholphin.data.ServerRepository
 import com.github.damontecres.wholphin.preferences.AppPreferences
 import com.github.damontecres.wholphin.preferences.PlayerBackend
+import com.github.damontecres.wholphin.services.NanoleafService
 import com.github.damontecres.wholphin.services.AppUpgradeHandler
 import com.github.damontecres.wholphin.services.BackdropService
 import com.github.damontecres.wholphin.services.DatePlayedInvalidationService
@@ -98,6 +99,9 @@ class MainActivity : AppCompatActivity() {
 
     @Inject
     lateinit var userPreferencesService: UserPreferencesService
+
+    @Inject
+    lateinit var nanoleafService: NanoleafService
 
     @AuthOkHttpClient
     @Inject
@@ -323,6 +327,7 @@ class MainActivity : AppCompatActivity() {
     override fun onStop() {
         super.onStop()
         Timber.d("onStop")
+        nanoleafService.setAppVisible(false)
         screensaverService.stop(true)
         tvProviderSchedulerService.launchOneTimeRefresh()
     }
@@ -335,6 +340,7 @@ class MainActivity : AppCompatActivity() {
     override fun onStart() {
         super.onStart()
         Timber.d("onStart")
+        nanoleafService.setAppVisible(true)
 
         lifecycleScope.launchDefault {
             val appPreferences = userPreferencesDataStore.data.first()

@@ -4,6 +4,9 @@ import android.content.Context
 import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
 import android.widget.Toast
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.isSpecified
+import androidx.compose.ui.graphics.toArgb
 import androidx.core.content.edit
 import androidx.datastore.core.DataStore
 import com.github.damontecres.wholphin.data.model.BaseItem
@@ -13,9 +16,13 @@ import com.github.damontecres.wholphin.ui.showToast
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
@@ -34,8 +41,11 @@ import javax.inject.Singleton
 import kotlin.coroutines.resume
 
 /**
- * Dims Nanoleaf panels (local OpenAPI, port 16021) with [NanoleafAnimation.houseLightsDown] when a movie
- * starts and brings the previous scene back with a slow fade when the player closes.
+ * Drives Nanoleaf panels (local OpenAPI, port 16021) along with the app:
+ * - while Wholphin is visible, the panels show the colors of the dynamic backdrop at full brightness
+ * - a movie starts with a short white flash, then the panels go off
+ * - when the credits begin (outro media segment), warm house lights come up slowly
+ * - back in the app the backdrop colors return, leaving the app restores the scene from before
  */
 @Singleton
 class NanoleafService
@@ -43,17 +53,13 @@ class NanoleafService
     constructor(
         @param:ApplicationContext private val context: Context,
         private val preferences: DataStore<AppPreferences>,
+        private val backdropService: BackdropService,
         @param:IoCoroutineScope private val ioScope: CoroutineScope,
     ) {
-        private val store = context.getSharedPreferences("nanoleaf", Context.MODE_PRIVATE)
-        private val mutex = Mutex()
-        private var downJob: Job? = null
-
-        /** Scene before the lights went down, null if they were not dimmed by this app */
-        @Volatile
-        private var saved: Scene? = null
+        private enum class Mode { IDLE, AMBIENT, MOVIE, CREDITS }
 
         private data class Scene(
+            val on: Boolean,
             val brightness: Int,
             val effect: String?,
             val colorMode: String?,
@@ -61,6 +67,19 @@ class NanoleafService
             val sat: Int,
             val ct: Int,
         )
+
+        private val store = context.getSharedPreferences("nanoleaf", Context.MODE_PRIVATE)
+        private val mutex = Mutex()
+        private var mode = Mode.IDLE
+        private var visible = false
+        private var ambientJob: Job? = null
+
+        /** Whether the panels are on at full brightness for the ambient colors */
+        private var ambientLit = false
+
+        /** Scene before the app took over the panels */
+        private var saved: Scene? = null
+        private var panels: List<NanoleafAnimation.Panel>? = null
 
         private suspend fun enabled() = preferences.data.first().playbackPreferences.nanoleafLights
 
@@ -85,7 +104,9 @@ class NanoleafService
                                 putString(KEY_HOST, host)
                                 putString(KEY_TOKEN, token)
                             }
+                            panels = null
                             Timber.i("Paired Nanoleaf at %s", host)
+                            if (visible) launchLocked { startAmbient() }
                             "Nanoleaf gekoppelt ($host)"
                         }
 
@@ -98,111 +119,231 @@ class NanoleafService
                 }
             }
 
-        /** Called when the player starts [item], only movies dim the lights */
+        /** Called from the activity's onStart/onStop */
+        fun setAppVisible(isVisible: Boolean) =
+            launchLocked {
+                visible = isVisible
+                if (isVisible) {
+                    if (mode == Mode.IDLE) startAmbient()
+                } else {
+                    stopAmbient()
+                    restore()
+                    mode = Mode.IDLE
+                }
+            }
+
+        /** Called when the player starts [item], only movies flash and go dark */
         fun onPlay(item: BaseItem) {
             if (item.type != BaseItemKind.MOVIE) return
-            downJob?.cancel()
-            downJob =
-                ioScope.launch {
-                    if (enabled()) mutex.withLock { lightsDown() }
-                }
+            launchLocked {
+                if (!enabled()) return@launchLocked
+                stopAmbient()
+                mode = Mode.MOVIE
+                flashOff()
+            }
+        }
+
+        /** Called repeatedly while the credits (outro segment) play */
+        fun onCredits() {
+            if (mode != Mode.MOVIE) return
+            launchLocked {
+                if (mode != Mode.MOVIE) return@launchLocked
+                mode = Mode.CREDITS
+                lightsUp()
+            }
         }
 
         /** Called when the player closes */
-        fun onPlaybackClosed() {
-            downJob?.cancel()
-            downJob = null
-            if (saved == null) return
-            ioScope.launch { mutex.withLock { lightsUp() } }
-        }
+        fun onPlaybackClosed() =
+            launchLocked {
+                if (mode == Mode.MOVIE || mode == Mode.CREDITS) {
+                    mode = Mode.IDLE
+                    if (visible) startAmbient(fadeTime = AMBIENT_RETURN_FADE)
+                }
+            }
 
-        /** Plays the animation and brings the lights back after a few seconds */
-        fun test() {
+        /** Flash, house lights up, then back to the backdrop colors */
+        fun test() =
+            launchLocked {
+                stopAmbient()
+                mode = Mode.MOVIE
+                flashOff()
+                delay(2000)
+                mode = Mode.CREDITS
+                lightsUp()
+                delay(NanoleafAnimation.LIGHTS_UP_MS + 2000)
+                mode = Mode.IDLE
+                if (visible) startAmbient(fadeTime = AMBIENT_RETURN_FADE)
+            }
+
+        private fun launchLocked(block: suspend () -> Unit) {
             ioScope.launch {
                 mutex.withLock {
-                    lightsDown()
-                    delay(3000)
-                    lightsUp()
+                    try {
+                        block()
+                    } catch (ex: Exception) {
+                        Timber.w(ex, "Nanoleaf failed")
+                        showToast(context, "Nanoleaf: ${ex.message}", Toast.LENGTH_LONG)
+                    }
                 }
             }
         }
 
-        private suspend fun lightsDown() {
-            val api = api() ?: return
-            try {
-                val info = JSONObject(request("GET", "$api/").ensureOk())
-                val state = info.getJSONObject("state")
-                if (!state.getJSONObject("on").getBoolean("value")) {
-                    Timber.i("Nanoleaf already off")
-                    return
+        private fun Color.rgbOrNull(): Int? = if (isSpecified) copy(alpha = 1f).toArgb() and 0xFFFFFF else null
+
+        /** Must hold [mutex] */
+        @OptIn(FlowPreview::class)
+        private suspend fun startAmbient(fadeTime: Int = AMBIENT_FADE) {
+            if (!enabled() || pairedHost == null) return
+            mode = Mode.AMBIENT
+            saveScene()
+            var first = true
+            ambientJob?.cancel()
+            ambientJob =
+                ioScope.launch {
+                    backdropService.backdropFlow
+                        .map {
+                            Triple(it.secondaryColor.rgbOrNull(), it.tertiaryColor.rgbOrNull(), it.primaryColor.rgbOrNull())
+                        }.distinctUntilChanged()
+                        .debounce(AMBIENT_DEBOUNCE_MS)
+                        .collect { (topLeft, topRight, bottomRight) ->
+                            mutex.withLock {
+                                if (mode != Mode.AMBIENT) return@withLock
+                                try {
+                                    showAmbient(topLeft, topRight, bottomRight, if (first) fadeTime else AMBIENT_STEP)
+                                    first = false
+                                } catch (ex: Exception) {
+                                    Timber.w(ex, "Nanoleaf ambient failed")
+                                }
+                            }
+                        }
                 }
-                saved =
-                    Scene(
-                        brightness = state.getJSONObject("brightness").getInt("value"),
-                        effect = info.optJSONObject("effects")?.optString("select"),
-                        colorMode = state.optString("colorMode"),
-                        hue = state.optJSONObject("hue")?.optInt("value") ?: 0,
-                        sat = state.optJSONObject("sat")?.optInt("value") ?: 0,
-                        ct = state.optJSONObject("ct")?.optInt("value") ?: 0,
-                    )
-                val layout = info.getJSONObject("panelLayout").getJSONObject("layout").getJSONArray("positionData")
-                val panels =
-                    (0 until layout.length())
-                        .map { layout.getJSONObject(it) }
-                        .filter { it.optInt("shapeType") !in NO_LIGHT_SHAPES }
-                        .map { NanoleafAnimation.Panel(it.getInt("panelId"), it.getInt("x"), it.getInt("y")) }
-                val write =
-                    JSONObject()
-                        .put("command", "display")
-                        .put("version", "1.0")
-                        .put("animType", "custom")
-                        .put("animData", NanoleafAnimation.houseLightsDown(panels))
-                        .put("loop", false)
-                        .put("palette", JSONArray())
-                request("PUT", "$api/effects", JSONObject().put("write", write)).ensureOk()
-                Timber.i("Nanoleaf lights down (%s panels, was %s)", panels.size, saved)
-                delay(NanoleafAnimation.DURATION_MS + 300)
-                request("PUT", "$api/state", JSONObject().put("on", value(false))).ensureOk()
-            } catch (ex: Exception) {
-                Timber.w(ex, "Nanoleaf lights down failed")
-                showToast(context, "Nanoleaf: ${ex.message}", Toast.LENGTH_LONG)
+        }
+
+        private fun stopAmbient() {
+            ambientJob?.cancel()
+            ambientJob = null
+        }
+
+        private suspend fun showAmbient(
+            topLeft: Int?,
+            topRight: Int?,
+            bottomRight: Int?,
+            time: Int,
+        ) {
+            val api = api() ?: return
+            val data = NanoleafAnimation.ambient(panels(api), topLeft, topRight, bottomRight, time) ?: return
+            display(api, data)
+            Timber.i("Nanoleaf ambient %06X %06X %06X", topLeft ?: 0, topRight ?: 0, bottomRight ?: 0)
+            if (!ambientLit) {
+                request("PUT", "$api/state", JSONObject().put("on", value(true)).put("brightness", value(100))).ensureOk()
+                ambientLit = true
             }
+        }
+
+        private suspend fun flashOff() {
+            val api = api() ?: return
+            saveScene()
+            request("PUT", "$api/state", JSONObject().put("brightness", value(100))).ensureOk()
+            display(api, NanoleafAnimation.flash(panels(api)))
+            delay(NanoleafAnimation.FLASH_MS + 200)
+            request("PUT", "$api/state", JSONObject().put("on", value(false))).ensureOk()
+            ambientLit = false
+            Timber.i("Nanoleaf flash, lights off")
         }
 
         private suspend fun lightsUp() {
+            val api = api() ?: return
+            display(api, NanoleafAnimation.houseLightsUp(panels(api)))
+            request("PUT", "$api/state", JSONObject().put("on", value(true)).put("brightness", value(HOUSE_BRIGHTNESS))).ensureOk()
+            ambientLit = false
+            Timber.i("Nanoleaf house lights up")
+        }
+
+        private suspend fun display(
+            api: String,
+            animData: String,
+        ) {
+            val write =
+                JSONObject()
+                    .put("command", "display")
+                    .put("version", "1.0")
+                    .put("animType", "custom")
+                    .put("animData", animData)
+                    .put("loop", false)
+                    .put("palette", JSONArray())
+            request("PUT", "$api/effects", JSONObject().put("write", write)).ensureOk()
+        }
+
+        /** Remembers the user's own scene once, before the app changes anything */
+        private suspend fun saveScene() {
+            if (saved != null) return
+            val api = api() ?: return
+            val info = JSONObject(request("GET", "$api/").ensureOk())
+            val state = info.getJSONObject("state")
+            var effect = info.optJSONObject("effects")?.optString("select")
+            if (effect == DISPLAY_EFFECT) {
+                // Still showing this app's colors (e.g. the app was killed), the user's scene is the last one seen
+                effect = store.getString(KEY_LAST_EFFECT, null)
+            } else if (effect != null && !effect.startsWith("*")) {
+                store.edit { putString(KEY_LAST_EFFECT, effect) }
+            }
+            saved =
+                Scene(
+                    on = state.getJSONObject("on").getBoolean("value"),
+                    brightness = state.getJSONObject("brightness").getInt("value"),
+                    effect = effect,
+                    colorMode = state.optString("colorMode"),
+                    hue = state.optJSONObject("hue")?.optInt("value") ?: 0,
+                    sat = state.optJSONObject("sat")?.optInt("value") ?: 0,
+                    ct = state.optJSONObject("ct")?.optInt("value") ?: 0,
+                )
+            panels = parsePanels(info.getJSONObject("panelLayout").getJSONObject("layout"))
+            Timber.i("Nanoleaf saved scene %s", saved)
+        }
+
+        private suspend fun panels(api: String): List<NanoleafAnimation.Panel> =
+            panels ?: parsePanels(JSONObject(request("GET", "$api/panelLayout/layout").ensureOk())).also { panels = it }
+
+        private fun parsePanels(layout: JSONObject): List<NanoleafAnimation.Panel> {
+            val data = layout.getJSONArray("positionData")
+            return (0 until data.length())
+                .map { data.getJSONObject(it) }
+                .filter { it.optInt("shapeType") !in NO_LIGHT_SHAPES }
+                .map { NanoleafAnimation.Panel(it.getInt("panelId"), it.getInt("x"), it.getInt("y")) }
+        }
+
+        /** Puts the user's scene back with a slow fade */
+        private suspend fun restore() {
             val scene = saved ?: return
             saved = null
+            ambientLit = false
             val api = api() ?: return
-            try {
-                request(
-                    "PUT",
-                    "$api/state",
-                    JSONObject().put("on", value(true)).put("brightness", value(0)),
-                ).ensureOk()
-                when {
-                    scene.effect != null && !scene.effect.startsWith("*") ->
-                        request("PUT", "$api/effects", JSONObject().put("select", scene.effect))
-
-                    scene.colorMode == "ct" ->
-                        request("PUT", "$api/state", JSONObject().put("ct", value(scene.ct)))
-
-                    else ->
-                        request(
-                            "PUT",
-                            "$api/state",
-                            JSONObject().put("hue", value(scene.hue)).put("sat", value(scene.sat)),
-                        )
-                }.ensureOk()
-                request(
-                    "PUT",
-                    "$api/state",
-                    JSONObject().put("brightness", value(scene.brightness).put("duration", FADE_UP_SECONDS)),
-                ).ensureOk()
-                Timber.i("Nanoleaf lights up")
-            } catch (ex: Exception) {
-                Timber.w(ex, "Nanoleaf lights up failed")
-                showToast(context, "Nanoleaf: ${ex.message}", Toast.LENGTH_LONG)
+            if (!scene.on) {
+                request("PUT", "$api/state", JSONObject().put("on", value(false))).ensureOk()
+                Timber.i("Nanoleaf restored: off")
+                return
             }
+            when {
+                scene.effect != null && !scene.effect.startsWith("*") ->
+                    request("PUT", "$api/effects", JSONObject().put("select", scene.effect))
+
+                scene.colorMode == "ct" ->
+                    request("PUT", "$api/state", JSONObject().put("ct", value(scene.ct)))
+
+                else ->
+                    request(
+                        "PUT",
+                        "$api/state",
+                        JSONObject().put("hue", value(scene.hue)).put("sat", value(scene.sat)),
+                    )
+            }.ensureOk()
+            request(
+                "PUT",
+                "$api/state",
+                JSONObject().put("on", value(true)).put("brightness", value(scene.brightness).put("duration", RESTORE_FADE_SECONDS)),
+            ).ensureOk()
+            Timber.i("Nanoleaf restored %s", scene)
         }
 
         private suspend fun api(): String? {
@@ -315,8 +456,19 @@ class NanoleafService
             private const val SERVICE_TYPE = "_nanoleafapi._tcp"
             private const val KEY_TOKEN = "token"
             private const val KEY_HOST = "host"
+            private const val KEY_LAST_EFFECT = "last_effect"
+
+            /** Effect name the panels report while showing a `display` write */
+            private const val DISPLAY_EFFECT = "*Dynamic*"
             private const val DISCOVERY_TIMEOUT_MS = 6000L
-            private const val FADE_UP_SECONDS = 4
+            private const val RESTORE_FADE_SECONDS = 3
+            private const val HOUSE_BRIGHTNESS = 70
+
+            /** Fades in tenths of a second */
+            private const val AMBIENT_FADE = 10
+            private const val AMBIENT_RETURN_FADE = 20
+            private const val AMBIENT_STEP = 4
+            private const val AMBIENT_DEBOUNCE_MS = 300L
 
             /** Rhythm module and Shapes controller have no LEDs */
             private val NO_LIGHT_SHAPES = setOf(1, 12)
