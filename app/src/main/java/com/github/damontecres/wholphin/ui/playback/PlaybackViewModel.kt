@@ -214,7 +214,7 @@ class PlaybackViewModel
                 viewModelScope.launchIO {
                     addCloseable {
                         screensaverService.keepScreenOn(false)
-                        lensService.onPlaybackClosed()
+                        lensService.onPlaybackClosed(this@PlaybackViewModel)
                         nanoleafService.onPlaybackClosed()
                         disconnectPlayer()
                     }
@@ -543,9 +543,9 @@ class PlaybackViewModel
                         }
 
                 if (playlistItem is PlaylistItem.Media) {
-            lensService.onPlay(item, mediaSource)
-            nanoleafService.onPlay(item)
-        }
+                    lensService.onPlay(this@PlaybackViewModel, item, mediaSource)
+                    nanoleafService.onPlay(item)
+                }
 
                 // Create the correct player for the media
                 createPlayer(videoStream?.hdr == true, videoStream?.is4k == true)
