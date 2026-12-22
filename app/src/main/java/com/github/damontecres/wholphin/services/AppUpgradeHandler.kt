@@ -439,6 +439,15 @@ class AppUpgradeHandler
                 }
             }
 
+            // The stored default points to the original app, whose APKs cannot replace this fork
+            appPreferences.updateData {
+                if (it.updateUrl == UpdateChecker.UPSTREAM_LATEST_RELEASE_URL) {
+                    it.update { updateUrl = UpdateChecker.LATEST_RELEASE_URL }
+                } else {
+                    it
+                }
+            }
+
             if (previous.isEqualOrBefore(Version.fromString("1.0.6-7-g0"))) {
                 // preferAc3Surround was mistaken enabled by default, reset it only if the user hasn't enabled experimental settings
                 appPreferences.updateData {

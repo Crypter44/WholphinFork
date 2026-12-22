@@ -30,6 +30,8 @@
     <string name="no_data">Keine Daten</string>
     <string name="no_results">Keine Ergebnisse</string>
     <string name="no_scheduled_recordings">Keine geplanten Aufnahmen</string>
+    <string name="checking_for_updates">Suche nach Updates…</string>
+    <string name="update_check_failed">Update-Suche fehlgeschlagen, zum Wiederholen drücken</string>
     <string name="no_update_available">Kein Update verfügbar</string>
     <string name="path">Pfad</string>
     <string name="people_title">Personen</string>

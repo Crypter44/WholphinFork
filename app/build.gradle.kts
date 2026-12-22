@@ -41,9 +41,10 @@ val isBuildingBundle =
         gradle.startParameter.taskNames.any { it.lowercase().contains("bundle") }
     }
 
-val gitTags =
+// Counts up with every commit, so each release can be installed over the previous one
+val gitCommitCount =
     providers
-        .exec { commandLine("git", "tag", "--list", "v*", "p*") }
+        .exec { commandLine("git", "rev-list", "--count", "HEAD") }
         .standardOutput.asText
         .get()
 
@@ -74,7 +75,7 @@ configure<ApplicationExtension> {
         applicationId = "com.github.damontecres.wholphin"
         minSdk = libs.versions.minSdk.getInt()
         targetSdk = libs.versions.targetSdk.getInt()
-        versionCode = gitTags.trim().lines().size
+        versionCode = gitCommitCount.trim().toInt()
         versionName = gitDescribe.trim().removePrefix("v").ifBlank { "0.0.0" }
         testInstrumentationRunner = "com.github.damontecres.wholphin.test.WholphinTestRunner"
 

@@ -38,6 +38,7 @@ import okhttp3.Request
 import okhttp3.Response
 import timber.log.Timber
 import java.io.File
+import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
 import java.util.Date
@@ -59,6 +60,15 @@ class UpdateChecker
         companion object {
             const val ASSET_NAME = "Wholphin"
             const val APK_NAME = "$ASSET_NAME.apk"
+
+            private const val RELEASES_URL = "https://api.github.com/repos/Crypter44/WholphinFork/releases"
+
+            /** Where this fork is released, see .github/workflows/tv.yml */
+            const val LATEST_RELEASE_URL = "$RELEASES_URL/latest"
+
+            /** Default of the original app, stored on devices that ran it or an older version of this fork */
+            const val UPSTREAM_LATEST_RELEASE_URL =
+                "https://api.github.com/repos/damontecres/Wholphin/releases/latest"
 
             private const val APK_MIME_TYPE = "application/vnd.android.package-archive"
 
@@ -128,8 +138,7 @@ class UpdateChecker
         }
 
         suspend fun getRelease(version: Version): Release? {
-            val url =
-                "https://api.github.com/repos/damontecres/Wholphin/releases/tags/v${version.major}.${version.minor}.${version.patch}"
+            val url = "$RELEASES_URL/tags/tv-${version.toString().removePrefix("v")}"
             return withContext(WholphinDispatchers.IO) {
                 val request =
                     Request
@@ -186,6 +195,8 @@ class UpdateChecker
                     }
                 } else {
                     Timber.w("Update check failed ${it.code}: ${it.message}")
+                    // 404 is a repository without releases
+                    if (it.code != 404) throw IOException("Update check failed: ${it.code}")
                 }
                 return@use null
             }
