@@ -65,7 +65,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           version="$(git describe --tags --long --match 'v*')"
-          previous="$(gh release list --limit 1 --json tagName --jq '.[0].tagName')"
+          previous="$(gh release list --limit 1 --json tagName --jq '.[0].tagName // empty')"
           if [ -n "$previous" ] && git merge-base --is-ancestor "$previous" HEAD; then
             range="$previous..HEAD"
           else
