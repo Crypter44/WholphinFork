@@ -113,8 +113,10 @@ class LensSwitcherTest {
     @Test
     fun loadsLens() {
         val epson = FakeEpson()
-        switcher(epson).request(2)
-        waitFor { epson.lens == 2 }
+        val switcher = switcher(epson)
+        switcher.request(2)
+        waitFor { switcher.loadedLens == 2 }
+        assertEquals(2, epson.lens)
         assertEquals(listOf(2), saved)
     }
 
@@ -193,6 +195,7 @@ class LensSwitcherTest {
         epson.power = "01"
         Thread.sleep(300)
         assertTrue(epson.lensLoads.isEmpty() && errors.isEmpty())
+        assertEquals(null, switcher.loadedLens)
         switcher.request(1)
         waitFor { epson.lensLoads == listOf(1) }
     }

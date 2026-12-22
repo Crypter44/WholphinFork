@@ -55,6 +55,7 @@ class BackdropService
         private val imageUrlService: ImageUrlService,
         private val preferences: DataStore<AppPreferences>,
         @param:IoCoroutineScope private val ioScope: CoroutineScope,
+        private val lensService: LensService,
     ) {
         private var prefetchJob: Job? = null
 
@@ -70,6 +71,7 @@ class BackdropService
             item: BaseItem,
             immediate: Boolean = false,
         ) = withContext(WholphinDispatchers.IO) {
+            lensService.onFocus(item)
             submit(item.id.toString(), backdropUrl(item), immediate)
         }
 

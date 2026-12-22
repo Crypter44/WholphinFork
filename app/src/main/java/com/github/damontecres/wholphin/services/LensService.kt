@@ -3,6 +3,7 @@ package com.github.damontecres.wholphin.services
 import android.content.Context
 import android.graphics.Bitmap
 import android.widget.Toast
+import androidx.collection.LruCache
 import androidx.core.content.edit
 import androidx.core.graphics.drawable.toBitmap
 import androidx.datastore.core.DataStore
@@ -25,11 +26,15 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.api.client.extensions.trickplayApi
+import org.jellyfin.sdk.api.client.extensions.userLibraryApi
 import org.jellyfin.sdk.api.client.extensions.videosApi
 import org.jellyfin.sdk.api.client.util.AuthorizationHeaderBuilder
 import org.jellyfin.sdk.model.api.BaseItemDto
@@ -50,7 +55,8 @@ import kotlin.time.Duration.Companion.seconds
  *
  * A movie gets 21:9 only if it is scope the whole time: either its video is encoded that wide, or frames
  * from the whole movie show the same black bars (see [LetterboxDetector]). The frames come from the
- * server's trickplay images, or, if there are none, directly out of the video. After playback the lens goes
+ * server's trickplay images, or, if there are none, directly out of the video. It starts while
+ * browsing, so the result is ready on play. Without a result the lens is left alone. After playback it goes
  * back to 16:9, so menus are fully visible again.
  */
 @Singleton
@@ -64,11 +70,20 @@ class LensService
     ) {
         private val store = context.getSharedPreferences("projector_lens", Context.MODE_PRIVATE)
         private val analyses = ConcurrentHashMap<String, Deferred<Boolean?>>()
+
+        /** Frames read from videos so far, kept to continue where it was interrupted */
+        private val samples = LruCache<String, MutableMap<Int, IntArray>>(30)
+        private val samplerMutex = Mutex()
+
+        /** The movie looked at last, reading frames of any other one stops */
+        @Volatile
+        private var samplingKey: String? = null
         private var playJob: Job? = null
 
         /** The player that started playing last, a closing older one must not reset the lens */
         @Volatile
         private var player: Any? = null
+        private var browseJob: Job? = null
         private var played: BaseItem? = null
         private var playedSource: MediaSourceInfo? = null
 
@@ -97,7 +112,32 @@ class LensService
         }
 
         /**
+         * Called when [item] gets focus in a list, analyzes it once the focus stays on it
+         */
+        @Synchronized
+        fun onFocus(item: BaseItem) {
+            browseJob?.cancel()
+            if (item.type != BaseItemKind.MOVIE || player != null) return
+            browseJob =
+                ioScope.launch {
+                    delay(FOCUS_DELAY)
+                    if (!enabled()) return@launch
+                    try {
+                        // Items in lists come without media sources and trickplay
+                        val movie = api.userLibraryApi.getItem(item.id).content
+                        isScope(movie, movie.mediaSources?.firstOrNull())
+                    } catch (ex: CancellationException) {
+                        throw ex
+                    } catch (ex: Exception) {
+                        Timber.w(ex, "Could not load %s", item.name)
+                    }
+                }
+        }
+
+        /**
          * Called when [player] starts [item] from [source]. Only movies are analyzed, everything else is 16:9.
+         *
+         * The lens takes 12 s to move, so it stays where it is unless the movie's format is known.
          */
         @Synchronized
         fun onPlay(
@@ -106,6 +146,7 @@ class LensService
             source: MediaSourceInfo?,
         ) {
             this.player = player
+            browseJob?.cancel()
             played = item
             playedSource = source
             playJob?.cancel()
@@ -118,8 +159,12 @@ class LensService
                     }
                     // A lens moving in the middle of the movie is worse than bars, so a late result only counts next time
                     val scope = withTimeoutOrNull(ANALYSIS_TIMEOUT) { isScope(item.data, source) }
-                    Timber.i("Lens for %s: %s (scope=%s)", item.name, if (scope == true) "21:9" else "16:9", scope)
-                    switcher.request(if (scope == true) LENS_SCOPE else LENS_16_9)
+                    Timber.i("Lens for %s: scope=%s", item.name, scope)
+                    when (scope) {
+                        true -> switcher.request(LENS_SCOPE)
+                        false -> if (switcher.loadedLens != LENS_16_9) switcher.request(LENS_16_9)
+                        null -> Unit
+                    }
                 }
         }
 
@@ -129,33 +174,16 @@ class LensService
             if (player !== this.player) return
             this.player = null
             playJob?.cancel()
-            playJob = null
-            resetLens()
+            playJob =
+                ioScope.launch {
+                    // Another movie may follow right away
+                    delay(CLOSE_DELAY)
+                    resetLens()
+                }
             // Frames are not read from the video during playback, so make up for it now for the next time
             played?.let { prefetch(it, playedSource) }
             played = null
             playedSource = null
-        }
-
-        /** Called when the app becomes visible */
-        @Synchronized
-        fun onAppStart() {
-            val player = player
-            val item = played
-            if (player != null && item != null) {
-                // Back to a movie that was left with the home button
-                onPlay(player, item, playedSource)
-            } else {
-                // The lens is still on 21:9 if the app was killed during a movie
-                resetLens()
-            }
-        }
-
-        /** Called when the app is no longer visible, the launcher and other apps need 16:9 */
-        @Synchronized
-        fun onAppStop() {
-            playJob?.cancel()
-            resetLens()
         }
 
         private fun resetLens() {
@@ -201,7 +229,7 @@ class LensService
                 analyses.computeIfAbsent(key) {
                     ioScope.async {
                         try {
-                            analyze(item, source)?.also { store.edit { putBoolean(key, it) } }
+                            analyze(item, source, key)
                         } catch (ex: CancellationException) {
                             throw ex
                         } catch (ex: Exception) {
@@ -221,6 +249,7 @@ class LensService
         private suspend fun analyze(
             item: BaseItemDto,
             source: MediaSourceInfo?,
+            key: String,
         ): Boolean? {
             if (source == null) return null
             val video = source.mediaStreams?.firstOrNull { it.type == MediaStreamType.VIDEO }
@@ -230,7 +259,7 @@ class LensService
             // Encoded scope cannot contain taller scenes, 4:3 is never scope
             if (videoAspect != null && (videoAspect >= LetterboxDetector.WIDE_ASPECT || videoAspect < 1.7f)) {
                 Timber.i("Aspect of %s from video stream: %sx%s", item.name, width, height)
-                return videoAspect >= LetterboxDetector.WIDE_ASPECT
+                return remember(key, videoAspect >= LetterboxDetector.WIDE_ASPECT)
             }
 
             val runtimeMs = source.runTimeTicks?.let { it / 10_000 } ?: 0L
@@ -245,37 +274,68 @@ class LensService
                 val dense = info.interval <= MAX_DENSE_INTERVAL_MS
                 val result = LetterboxDetector.decide(profiles, info.width, dense)
                 Timber.i("Aspect of %s from %s trickplay images: scope=%s", item.name, profiles.size, result)
-                if (result != null) return result
+                if (result != null) return remember(key, result)
             } else {
                 Timber.i("No trickplay images for %s (source %s, have %s)", item.name, source.id, item.trickplay?.keys)
             }
 
-            // The player needs the video decoder and the bandwidth
-            if (videoAspect == null || runtimeMs <= 0 || player != null) return null
-            val startedAt = System.currentTimeMillis()
-            val profiles =
-                VideoFrameSampler.profiles(
-                    url =
-                        api.videosApi.getVideoStreamUrl(
-                            itemId = item.id,
-                            mediaSourceId = source.id,
-                            static = true,
-                        ),
-                    headers = mapOf("Authorization" to authorization()),
-                    startMs = startMs(runtimeMs),
-                    endMs = endMs(runtimeMs),
-                    videoAspect = videoAspect,
-                    keepGoing = { player == null },
-                )
-            val result = LetterboxDetector.decide(profiles, VideoFrameSampler.WIDTH, dense = false)
-            Timber.i(
-                "Aspect of %s from %s video frames in %s ms: scope=%s",
-                item.name,
-                profiles.size,
-                System.currentTimeMillis() - startedAt,
-                result,
-            )
-            return result
+            if (videoAspect == null || runtimeMs <= 0) return null
+            return isScopeFromVideo(item, source, key, videoAspect, runtimeMs)
+        }
+
+        private fun remember(
+            key: String,
+            scope: Boolean,
+        ): Boolean {
+            store.edit { putBoolean(key, scope) }
+            return scope
+        }
+
+        /**
+         * Reads frames out of the video. That stops during playback, when the player needs the video decoder and
+         * the bandwidth, and when another movie is looked at, and goes on the next time.
+         */
+        private suspend fun isScopeFromVideo(
+            item: BaseItemDto,
+            source: MediaSourceInfo,
+            key: String,
+            videoAspect: Float,
+            runtimeMs: Long,
+        ): Boolean? {
+            val frames =
+                synchronized(samples) {
+                    samples[key] ?: ConcurrentHashMap<Int, IntArray>().also { samples.put(key, it) }
+                }
+
+            fun decide() =
+                LetterboxDetector.decide(frames.toSortedMap().values.toList(), VideoFrameSampler.WIDTH, dense = false)
+
+            if (player == null) {
+                samplingKey = key
+                val startedAt = System.currentTimeMillis()
+                samplerMutex.withLock {
+                    VideoFrameSampler.sample(
+                        samples = frames,
+                        url = api.videosApi.getVideoStreamUrl(itemId = item.id, mediaSourceId = source.id, static = true),
+                        headers = mapOf("Authorization" to authorization()),
+                        startMs = startMs(runtimeMs),
+                        endMs = endMs(runtimeMs),
+                        videoAspect = videoAspect,
+                        // One taller scene is enough to know that it is not scope
+                        keepGoing = {
+                            player == null && samplingKey == key && (frames.size % 5 != 0 || decide() != false)
+                        },
+                    )
+                }
+                Timber.i("Read %s frames of %s in %s ms", frames.size, item.name, System.currentTimeMillis() - startedAt)
+            }
+            val scope = decide()
+            Timber.i("Aspect of %s from %s video frames: scope=%s", item.name, frames.size, scope)
+            return when {
+                scope == false || (scope == true && frames.size >= VideoFrameSampler.COUNT * 0.9) -> remember(key, scope)
+                frames.size >= MIN_SAMPLES -> scope
+                else -> null
+            }
         }
 
         private fun authorization() =
@@ -356,5 +416,10 @@ class LensService
             private const val SKIP_END_SHARE = 0.08
             private const val MAX_DENSE_INTERVAL_MS = 20_000
             private val ANALYSIS_TIMEOUT = 90.seconds
+            private val FOCUS_DELAY = 1.seconds
+            private val CLOSE_DELAY = 2.seconds
+
+            /** This many frames are enough to switch, but only the full number is remembered */
+            private const val MIN_SAMPLES = 40
         }
     }

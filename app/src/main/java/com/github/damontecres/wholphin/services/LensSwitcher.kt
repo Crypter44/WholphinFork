@@ -37,6 +37,11 @@ class LensSwitcher(
     var lens: Int? = initialLens
         private set
 
+    /** Lens memory the projector confirmed last, null before the first and while a request is open */
+    @Volatile
+    var loadedLens: Int? = null
+        private set
+
     init {
         scope.launch {
             var next: Int? = null
@@ -49,6 +54,7 @@ class LensSwitcher(
 
     fun request(lens: Int) {
         this.lens = lens
+        loadedLens = null
         // Saved before the command, the app may be killed while the lens is moving
         saveLens(lens)
         requests.trySend(lens)
@@ -64,6 +70,7 @@ class LensSwitcher(
                     when (load(target)) {
                         LensResult.LOADED -> {
                             Timber.i("Lens memory %s loaded", target)
+                            if (lens == target) loadedLens = target
                             return null
                         }
 
