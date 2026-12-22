@@ -1,0 +1,75 @@
+name: TV release
+
+# Builds the fork and publishes it as the latest release, which the app offers under Settings > About.
+# To install an update over the existing app, it must be signed with the same key (secrets below).
+on:
+  push:
+    branches:
+      - perf/tv
+    paths-ignore:
+      - '**.md'
+  workflow_dispatch:
+
+defaults:
+  run:
+    shell: bash
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: true
+
+env:
+  GRADLE_OPTS: "-Dorg.gradle.jvmargs='-Xmx12g -XX:MaxMetaspaceSize=1024m'"
+  SIGNING_CERT_SHA256: a837f61124cf93ca7ea5db947b2eccbf44c548a2317cf74d58309793339c2493
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0 # Version name and code come from the history
+      - name: Get upstream tags
+        run: git fetch --quiet https://github.com/damontecres/Wholphin.git 'refs/tags/v*:refs/tags/v*'
+      - name: Setup
+        uses: ./.github/actions/setup
+      - name: Test
+        run: ./gradlew testDefaultDebugUnitTest
+      - name: Build app
+        env:
+          KEY_ALIAS: "${{ secrets.KEY_ALIAS }}"
+          KEY_PASSWORD: "${{ secrets.KEY_PASSWORD }}"
+          KEY_STORE_PASSWORD: "${{ secrets.KEY_STORE_PASSWORD }}"
+          SIGNING_KEY: "${{ secrets.SIGNING_KEY }}"
+        run: ./gradlew assembleDefaultRelease
+      - name: Verify signatures and shorten names
+        run: |
+          mkdir dist
+          for apk in app/build/outputs/apk/default/release/*.apk; do
+            # Wholphin-default-release-1.1.1-30-g5c12e03-1990-arm64-v8a.apk => Wholphin-release-arm64-v8a.apk
+            name="$(basename "$apk" | sed -E 's/-default-release-[0-9]+\.[0-9]+\.[0-9]+-[0-9]+-g[a-f0-9]+-[0-9]+/-release/')"
+            "$ANDROID_SDK_ROOT/build-tools/$BUILD_TOOLS_VERSION/apksigner" verify --print-certs "$apk" | tee certs.txt
+            if ! grep -q "SHA-256 digest: $SIGNING_CERT_SHA256" certs.txt; then
+              echo "::error::$apk is not signed with the key of the installed app, devices would refuse it"
+              exit 1
+            fi
+            cp "$apk" "dist/$name"
+          done
+          ls -l dist
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="$(git describe --tags --long --match 'v*')"
+          previous="$(gh release list --limit 1 --json tagName --jq '.[0].tagName')"
+          if [ -n "$previous" ] && git merge-base --is-ancestor "$previous" HEAD; then
+            range="$previous..HEAD"
+          else
+            range="$(git describe --tags --abbrev=0 --match 'v*')..HEAD"
+          fi
+          git log --no-merges --format='- %s' "$range" | head -n 40 > notes.md
+          gh release create "tv-${version#v}" --latest --target "$GITHUB_SHA" --title "$version" --notes-file notes.md dist/*.apk
